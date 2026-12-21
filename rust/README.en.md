@@ -2,6 +2,11 @@
 
 [Project overview](../README.en.md) | [中文](README.md) | [Fidelity notes](FIDELITY.md)
 
+> [!WARNING]
+> **Important Notice: The currently published Rust simulator still contains numerous rule bugs and does NOT fully match the original game!**
+>
+> Turn-by-turn verification against the real game shows discrepancies in symbol transformations, Matryoshka Doll counters, item/essence chains, complex interactive items (e.g., Oil Can, Swapping Device, certain capsules and hexes), and RNG consumption order. **Do not treat this published version as a 1:1 equivalent of the original game for exact replay, seed filtering, or high-fidelity evaluation.** Fixes are still in progress, so updated source code is not being pushed yet.
+
 Current rules: `2026-11-09-prespin-overflow-rent-offer-v15`.
 
 | Component | Purpose |
