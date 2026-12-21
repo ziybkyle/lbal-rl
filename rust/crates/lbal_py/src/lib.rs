@@ -78,7 +78,7 @@ fn compact_bytes(state: &RunState<'_>) -> Vec<u8> {
     for symbol in &state.deck {
         push_i32(&mut out, symbol.type_id as i32);
         push_i32(&mut out, symbol.bonus);
-        push_i32(&mut out, symbol.multiplier);
+        push_i32(&mut out, symbol.effective_multiplier().round() as i32);
         push_i32(&mut out, symbol.times_displayed as i32);
     }
     for (kind, id) in items {
@@ -190,7 +190,7 @@ fn observation_for(state: &RunState<'_>) -> String {
                     "name": def.name,
                     "rarity": state.effective_symbol_rarity(symbol.type_id as usize),
                     "bonus": symbol.bonus + state.symbol_rule_bonus(symbol.type_id as usize),
-                    "multiplier": symbol.multiplier as f64 * state.symbol_rule_multiplier(symbol.type_id as usize),
+                    "multiplier": symbol.effective_multiplier() * state.symbol_rule_multiplier(symbol.type_id as usize),
                     "times_displayed": symbol.times_displayed,
                     "times_coins_given": symbol.times_coins_given,
                     "saved": symbol.saved,

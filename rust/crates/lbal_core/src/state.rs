@@ -76,6 +76,8 @@ pub struct Symbol {
     pub type_id: u16,
     pub bonus: i32,
     pub multiplier: i32,
+    /// Instance-level fractional multiplier (e.g. `rusty_gear_essence`).
+    pub perm_mult: f64,
     pub times_displayed: u32,
     /// Number of spins where this instance gave at least one coin.
     pub times_coins_given: u32,
@@ -91,6 +93,7 @@ impl Symbol {
             type_id: type_id as u16,
             bonus: 0,
             multiplier: 1,
+            perm_mult: 1.0,
             times_displayed: 0,
             times_coins_given: 0,
             saved: 0,
@@ -105,6 +108,7 @@ impl Symbol {
             type_id: type_id as u16,
             bonus: value - base,
             multiplier: 1,
+            perm_mult: 1.0,
             times_displayed: 0,
             times_coins_given: 0,
             saved: 0,
@@ -112,9 +116,13 @@ impl Symbol {
         }
     }
 
+    pub fn effective_multiplier(&self) -> f64 {
+        self.multiplier as f64 * self.perm_mult
+    }
+
     pub fn current_value(&self, data: &GameData) -> i32 {
         let base = data.symbols[self.type_id as usize].base_value;
-        (base + self.bonus) * self.multiplier
+        ((base + self.bonus) as f64 * self.effective_multiplier()).round() as i32
     }
 }
 
@@ -569,6 +577,7 @@ pub struct RunState<'a> {
     /// Item effects resolved during a spin join the normal newborn queue.
     queued_spin_symbols: Vec<usize>,
     pre_spin_income: i32,
+    periodic_dud_income: i32,
     spin_column_mult: [f64; BOARD_COLS],
     essence_pool: Vec<usize>,
     pub last_income: i32,
@@ -725,6 +734,7 @@ impl<'a> RunState<'a> {
             pending_offer_followup: None,
             queued_spin_symbols: Vec::new(),
             pre_spin_income: 0,
+            periodic_dud_income: 0,
             spin_column_mult: [1.0; BOARD_COLS],
             essence_pool: (0..data.essences.len()).collect(),
             last_income: 0,
@@ -931,7 +941,23 @@ impl<'a> RunState<'a> {
     /// Floor 20 adds a dud every 15 spins while the run is still alive.
     fn add_dud_if_due(&mut self) {
         if self.rents_paid < 12 && self.total_spins > 0 && self.total_spins % 15 == 0 {
-            self.add_symbols("dud", 1);
+            if let Some(type_id) = self.data.symbol_id("dud") {
+                let value = self.data.symbols[type_id].base_value;
+                self.deck.push(Symbol::new(type_id, value));
+                if self.board.initialized {
+                    self.board.add_symbol(self.deck.len() - 1, &mut self.rng.reel());
+                }
+                // In Godot, periodic duds are added after `spinning = true`,
+                // so `brown_pepper` pays into this spin's Coin/HP sums while
+                // out-of-spin essences (`not spinning`) do not advance.
+                let brown_pepper_gain: i32 = self
+                    .items_held
+                    .iter()
+                    .filter(|id| self.data.items[**id].name == "brown_pepper")
+                    .map(|id| self.data.items[*id].values[0] as i32)
+                    .sum();
+                self.periodic_dud_income += brown_pepper_gain;
+            }
         }
     }
 
@@ -1241,18 +1267,71 @@ impl<'a> RunState<'a> {
     }
 
     /// Wildcards (the wildcard symbol, copycat cats and suits next to a card
-    /// shark) share the best value in their connected component, mirroring the
-    /// game's recursive wildcard propagation.
+    /// shark) replace their base value with the highest coin value among direct
+    /// non-wildcarded neighbours on the displayed board before multipliers apply.
+    fn adjacent_slots(&self, x: usize, y: usize) -> Vec<usize> {
+        let self_slot = y * BOARD_COLS + x;
+        if self.spin_all_adjacent
+            || (self.spin_corner_adjacent
+                && (x == 0 || x == BOARD_COLS - 1)
+                && (y == 0 || y == BOARD_ROWS - 1))
+        {
+            return (0..BOARD_SLOTS).filter(|&slot| slot != self_slot).collect();
+        }
+        let mut result = Vec::with_capacity(8);
+        for dy in -1i32..=1 {
+            for dx in -1i32..=1 {
+                if dx == 0 && dy == 0 {
+                    continue;
+                }
+                if dx == 0 && self.has_fine_print(22) {
+                    continue;
+                }
+                let nx = x as i32 + dx;
+                let ny = y as i32 + dy;
+                if nx < 0
+                    || ny < 0
+                    || nx >= BOARD_COLS as i32
+                    || ny >= BOARD_ROWS as i32
+                {
+                    continue;
+                }
+                let slot = ny as usize * BOARD_COLS + nx as usize;
+                if !result.contains(&slot) {
+                    result.push(slot);
+                }
+            }
+        }
+        if self.spin_corner_adjacent {
+            for (cx, cy) in [
+                (0usize, 0usize),
+                (0, BOARD_ROWS - 1),
+                (BOARD_COLS - 1, 0),
+                (BOARD_COLS - 1, BOARD_ROWS - 1),
+            ] {
+                let slot = cy * BOARD_COLS + cx;
+                if slot != self_slot && !result.contains(&slot) {
+                    result.push(slot);
+                }
+            }
+        }
+        result
+    }
+
     fn apply_wildcard_values(
         &self,
         entries: &[(usize, usize, usize)],
-        destroyed: &[bool],
+        exits: &[SymbolExit],
         mult: &[f64],
         spin_bonus: &mut [i32],
-    ) {
+        prev_form_income: &[i32],
+        empty_slot_bonus: &[i32; BOARD_SLOTS],
+    ) -> ([Option<i32>; BOARD_SLOTS], [bool; BOARD_SLOTS]) {
+        let mut wildcard_deltas = [None; BOARD_SLOTS];
+        let mut shark_suit_slots = [false; BOARD_SLOTS];
         let mut wildcarded = vec![false; self.deck.len()];
         for (index, _, _) in entries.iter().copied() {
-            if destroyed.get(index).copied().unwrap_or(true) {
+            if exits[index].is_gone() {
                 continue;
             }
             let name = self.data.symbols[self.deck[index].type_id as usize]
@@ -1262,63 +1341,133 @@ impl<'a> RunState<'a> {
                 || (name == "cat" && (self.has_item("copycat") || self.copycat_active));
         }
         for (shark, x, y) in entries.iter().copied() {
-            if destroyed[shark]
-                || self.data.symbols[self.deck[shark].type_id as usize].name != "card_shark"
-            {
+            if self.data.symbols[self.deck[shark].type_id as usize].name != "card_shark" {
                 continue;
             }
             for n in self.neighbor_indexes(x, y, shark) {
-                if !destroyed[n] && self.has_group(self.deck[n].type_id as usize, "suit") {
+                if !exits[n].is_gone() && self.has_group(self.deck[n].type_id as usize, "suit") {
                     wildcarded[n] = true;
+                    if let Some(nslot) = self.board_slot_of(n) {
+                        shark_suit_slots[nslot] = true;
+                    }
                 }
             }
         }
         if !wildcarded.iter().any(|flag| *flag) {
-            return;
+            return (wildcard_deltas, shark_suit_slots);
         }
-        let value_of = |index: usize, spin_bonus: &[i32]| -> f64 {
-            let symbol = &self.deck[index];
-            let def = &self.data.symbols[symbol.type_id as usize];
-            (((def.base_value + symbol.bonus) as f64 * mult[index]) + spin_bonus[index] as f64)
-                .max(0.0)
-        };
-        let mut visited = vec![false; self.deck.len()];
-        for (start, _, _) in entries.iter().copied() {
-            if destroyed[start] || !wildcarded[start] || visited[start] {
+        let mut coin_values = vec![0i32; self.deck.len()];
+        for (index, x, _) in entries.iter().copied() {
+            let (sum, multiplier) = self.spin_coin_components(index, x, spin_bonus, mult);
+            coin_values[index] = spawned_value(sum, multiplier)
+                + prev_form_income.get(index).copied().unwrap_or(0);
+        }
+        for (index, x, y) in entries.iter().copied() {
+            if !wildcarded[index] {
                 continue;
             }
-            let mut queue = vec![start];
-            visited[start] = true;
-            let mut component = Vec::new();
-            let mut best = 0.0f64;
-            while let Some(current) = queue.pop() {
-                component.push(current);
-                best = best.max(value_of(current, spin_bonus));
-                let Some((_, x, y)) = entries
-                    .iter()
-                    .find(|(other, _, _)| *other == current)
-                    .copied()
-                else {
-                    continue;
+            let mut best = 0i32;
+            for nslot in self.adjacent_slots(x, y) {
+                let slot_val = match self.board.slots[nslot] {
+                    Some(n) if wildcarded[n] => continue,
+                    Some(n) => coin_values[n] + empty_slot_bonus[nslot],
+                    None => empty_slot_bonus[nslot],
                 };
-                for n in self.neighbor_indexes(x, y, current) {
-                    if destroyed[n] {
-                        continue;
-                    }
-                    best = best.max(value_of(n, spin_bonus));
-                    if wildcarded[n] && !visited[n] {
-                        visited[n] = true;
-                        queue.push(n);
-                    }
-                }
+                best = best.max(slot_val);
             }
-            for member in component {
-                let current = value_of(member, spin_bonus);
-                if best > current + 0.5 {
-                    spin_bonus[member] += (best - current).round() as i32;
-                }
-            }
+            let base = self.data.symbols[self.deck[index].type_id as usize].base_value;
+            let delta = best - base;
+            spin_bonus[index] += delta;
+            wildcard_deltas[y * BOARD_COLS + x] = Some(delta);
         }
+        (wildcard_deltas, shark_suit_slots)
+    }
+
+    fn quigley_dog_prev_value(&self, index: usize, x: usize, y: usize) -> i32 {
+        let dog_tid = self.deck[index].type_id as usize;
+        let dog_def = &self.data.symbols[dog_tid];
+        let dog_bonus_amt = dog_def.values.first().copied().unwrap_or(2.0) as i32;
+        let beastmaster_factor = self
+            .data
+            .symbol_id("beastmaster")
+            .and_then(|id| self.data.symbols[id].values.first().copied())
+            .unwrap_or(2.0);
+        let comedian_factor = self
+            .data
+            .symbol_id("comedian")
+            .and_then(|id| self.data.symbols[id].values.first().copied())
+            .unwrap_or(3.0);
+        let dog_neighbors = self.neighbor_indexes(x, y, index);
+        let has_doglikes = dog_neighbors
+            .iter()
+            .any(|&n| self.has_group(self.deck[n].type_id as usize, "doglikes"));
+        let beastmasters = dog_neighbors
+            .iter()
+            .filter(|&n| self.data.symbols[self.deck[*n].type_id as usize].name == "beastmaster")
+            .count() as i32;
+        let comedians = dog_neighbors
+            .iter()
+            .filter(|&n| self.data.symbols[self.deck[*n].type_id as usize].name == "comedian")
+            .count() as i32;
+        let dog_base_perm =
+            dog_def.base_value + self.deck[index].bonus + self.permanent_bonus_for(dog_def);
+        let fp16_pen = if self.has_fine_print(16) && dog_base_perm < 0 {
+            self.fp_value(16, 0) as i32
+        } else {
+            0
+        };
+        let dog_sum = dog_base_perm + if has_doglikes { dog_bonus_amt } else { 0 } - fp16_pen;
+        let dog_mult = self.deck[index].effective_multiplier()
+            * self.permanent_mult_for(dog_def)
+            * self.spin_column_mult[x]
+            * if beastmasters > 0 { beastmaster_factor.powi(beastmasters) } else { 1.0 }
+            * if comedians > 0 { comedian_factor.powi(comedians) } else { 1.0 };
+        spawned_value(dog_sum, dog_mult)
+    }
+
+    fn has_destroyed_cond_effect_on(&self, index: usize, x: usize, y: usize) -> bool {
+        let type_id = self.deck[index].type_id as usize;
+        let sym_name = self.data.symbols[type_id].name.as_str();
+        if matches!(
+            sym_name,
+            "ore" | "big_ore" | "thief" | "lockbox" | "treasure_chest" | "safe" | "mega_chest"
+                | "pinata" | "lucky_capsule" | "moon" | "tomb" | "urn" | "big_urn" | "hustler"
+                | "buffing_powder" | "rarity_capsule" | "item_capsule" | "banana"
+                | "void_creature" | "void_stone" | "void_fruit" | "golem" | "coconut"
+                | "matryoshka_doll_1" | "matryoshka_doll_2" | "matryoshka_doll_3"
+                | "matryoshka_doll_4" | "reroll_capsule" | "removal_capsule"
+                | "tedium_capsule" | "target" | "billionaire" | "frozen_fossil" | "present"
+                | "essence_capsule" | "comedian" | "time_capsule" | "peach" | "wine" | "beer"
+                | "gambler"
+        ) {
+            return true;
+        }
+        if self.has_item("void_portal")
+            || self.has_item("compost_heap")
+            || (self.has_item("void_party") && self.has_group(type_id, "void"))
+            || ((self.has_item("mobius_strip")
+                || self.has_item("looting_glove")
+                || self.has_spin_essence("looting_glove_essence"))
+                && self.has_group(type_id, "box"))
+            || (self.has_item("wanted_poster") && self.has_group(type_id, "thief"))
+            || ((self.has_item("frying_pan") || self.has_spin_essence("frying_pan_essence"))
+                && self.has_group(type_id, "egg"))
+            || (self.has_item("mining_pick") && self.has_group(type_id, "minerlikes"))
+            || (self.has_item("shrine") && self.has_group(type_id, "organism"))
+        {
+            return true;
+        }
+        self.neighbor_indexes(x, y, index).iter().any(|&n| {
+            match self.data.symbols[self.deck[n].type_id as usize].name.as_str() {
+                "archaeologist" | "bear" | "bounty_hunter" | "cat"
+                | "dame" | "dwarf" | "general_zaroff" | "goldfish" | "hooligan" | "miner"
+                | "monkey" | "mouse" | "mrs_fruit" | "pirate" | "robin_hood" | "toddler" => {
+                    true
+                }
+                "magic_key" => self.has_group(type_id, "chest"),
+                _ => false,
+            }
+        })
     }
 
     fn tick_items(&mut self) -> Vec<usize> {
@@ -1966,20 +2115,10 @@ impl<'a> RunState<'a> {
                     self.shrine_active = true;
                 }
                 "rusty_gear_essence" => {
-                    let mut names: Vec<String> = entries
-                        .iter()
-                        .map(|(index, _, _)| {
-                            self.data.symbols[self.deck[*index].type_id as usize]
-                                .name
-                                .clone()
-                        })
-                        .collect();
-                    names.sort();
-                    names.dedup();
-                    for name in names {
-                        if self.has_clump_of(entries, &name, v0.max(1.0) as usize) {
-                            self.multiply_permanent_name(&name, v1.powi(copies));
-                        }
+                    let threshold = v0.max(1.0) as usize;
+                    let factor = v1.powi(copies);
+                    for index in self.clumped_members_of(entries, threshold, None) {
+                        self.deck[index].perm_mult *= factor;
                     }
                 }
                 _ => {}
@@ -2036,6 +2175,7 @@ impl<'a> RunState<'a> {
         source.retain(|held| *held != id);
         target.extend(std::iter::repeat(id).take(count));
         self.toggled_this_spin.insert((essence, id));
+        self.refresh_symbol_pools();
         true
     }
 
@@ -2289,9 +2429,27 @@ impl<'a> RunState<'a> {
     }
 
     fn grow_when_buffed(&mut self, index: usize) -> i32 {
+        self.grow_when_buffed_by(index, false)
+    }
+
+    fn grow_when_buffed_by(&mut self, index: usize, from_buffing_powder: bool) -> i32 {
         let def = &self.data.symbols[self.deck[index].type_id as usize];
-        if !matches!(def.name.as_str(),"amethyst"|"pear") { return 0; }
-        let gain = def.values.first().copied().unwrap_or(1.0) as i32;
+        if !matches!(def.name.as_str(), "amethyst" | "pear") {
+            return 0;
+        }
+        let mut gain = def.values.first().copied().unwrap_or(1.0) as i32;
+        if from_buffing_powder {
+            if let Some(&cm) = self.data.item_index.get("capsule_machine") {
+                if self.items_held.contains(&cm) {
+                    gain *= self.data.items[cm].values.first().copied().unwrap_or(2.0) as i32;
+                }
+            }
+            if self.has_spin_essence("capsule_machine_essence") {
+                if let Some(&cme) = self.data.essence_index.get("capsule_machine_essence") {
+                    gain *= self.data.essences[cme].values.first().copied().unwrap_or(3.0) as i32;
+                }
+            }
+        }
         self.deck[index].bonus += gain;
         gain
     }
@@ -2445,7 +2603,7 @@ impl<'a> RunState<'a> {
                 let index = queue[at]; at += 1;
                 if queue.len() >= need { return true; }
                 let Some(slot) = self.board_slot_of(index) else { continue; };
-                for neighbor in self.neighbor_indexes(slot % BOARD_COLS,slot / BOARD_COLS,index) {
+                for neighbor in self.clump_neighbor_indexes(slot % BOARD_COLS,slot / BOARD_COLS,index) {
                     if remaining.remove(&neighbor) { queue.push(neighbor); }
                 }
             }
@@ -2472,52 +2630,56 @@ impl<'a> RunState<'a> {
         false
     }
 
+    fn clumped_members_of(
+        &self,
+        entries: &[(usize, usize, usize)],
+        threshold: usize,
+        type_filter: Option<u16>,
+    ) -> Vec<usize> {
+        let mut pos: HashMap<usize, (usize, usize)> = HashMap::new();
+        for (index, x, y) in entries.iter().copied() {
+            pos.insert(index, (x, y));
+        }
+        let mut visited: HashSet<usize> = HashSet::new();
+        let mut clump_members: HashMap<u16, Vec<usize>> = HashMap::new();
+        for (index, _, _) in entries.iter().copied() {
+            let tid = self.deck[index].type_id;
+            if type_filter.map_or(false, |wanted| tid != wanted) || !visited.insert(index) {
+                continue;
+            }
+            let mut clump = vec![index];
+            let mut cursor = 0;
+            while cursor < clump.len() {
+                let cur = clump[cursor];
+                cursor += 1;
+                let (cx, cy) = pos[&cur];
+                for other in self.clump_neighbor_indexes(cx, cy, cur) {
+                    if pos.contains_key(&other) && self.deck[other].type_id == tid && visited.insert(other) {
+                        clump.push(other);
+                    }
+                }
+            }
+            if clump.len() >= threshold {
+                clump_members.entry(tid).or_default().extend(clump);
+            }
+        }
+        let mut result = Vec::new();
+        for (tid, members) in clump_members {
+            if members.len() >= threshold {
+                let _ = tid;
+                result.extend(members);
+            }
+        }
+        result
+    }
+
     fn has_clump_of(
         &self,
         entries: &[(usize, usize, usize)],
         name: &str,
         want: usize,
     ) -> bool {
-        use std::collections::{HashSet, VecDeque};
-        let mut cells: HashMap<(usize, usize), usize> = HashMap::new();
-        for (index, x, y) in entries {
-            if self.data.symbols[self.deck[*index].type_id as usize].name == name {
-                cells.insert((*x, *y), *index);
-            }
-        }
-        let mut seen: HashSet<(usize, usize)> = HashSet::new();
-        for start in cells.keys().copied() {
-            if seen.contains(&start) {
-                continue;
-            }
-            let mut queue = VecDeque::new();
-            let mut size = 0usize;
-            queue.push_back(start);
-            seen.insert(start);
-            while let Some((x, y)) = queue.pop_front() {
-                size += 1;
-                if size >= want {
-                    return true;
-                }
-                for dx in -1i32..=1 {
-                    for dy in -1i32..=1 {
-                        if dx == 0 && dy == 0 {
-                            continue;
-                        }
-                        let nx = x as i32 + dx;
-                        let ny = y as i32 + dy;
-                        if nx < 0 || ny < 0 || nx >= BOARD_COLS as i32 || ny >= BOARD_ROWS as i32 {
-                            continue;
-                        }
-                        let position = (nx as usize, ny as usize);
-                        if cells.contains_key(&position) && seen.insert(position) {
-                            queue.push_back(position);
-                        }
-                    }
-                }
-            }
-        }
-        false
+        self.has_matching_clump(entries, &[name], None, want)
     }
 
     fn essence_count(&self, name: &str) -> i32 {
@@ -2828,12 +2990,8 @@ impl<'a> RunState<'a> {
         choices.sort_unstable();
         let pick = choices[self.rng.range(0, choices.len())] as u16;
         if let Some(position) = self.deck.iter().position(|symbol| symbol.type_id == pick) {
-            self.removed_history.push(pick);
-            let payout = self.removal_payout(pick as usize);
-            self.credit_outside_spin(payout);
             self.board.remove_deck_indices(&[position]);
             self.deck.remove(position);
-            if self.data.symbols[pick as usize].name == "oyster" { self.add_symbols("pearl",1); }
         }
     }
 
@@ -2842,6 +3000,22 @@ impl<'a> RunState<'a> {
     }
 
     fn neighbor_indexes(&self, x: usize, y: usize, exclude: usize) -> Vec<usize> {
+        self.neighbor_indexes_with_fp22(x, y, exclude, true)
+    }
+
+    /// Godot `make_clumps()` checks 3x3 / telescope / protractor adjacency directly
+    /// without applying Fine Print 22 vertical exclusion.
+    fn clump_neighbor_indexes(&self, x: usize, y: usize, exclude: usize) -> Vec<usize> {
+        self.neighbor_indexes_with_fp22(x, y, exclude, false)
+    }
+
+    fn neighbor_indexes_with_fp22(
+        &self,
+        x: usize,
+        y: usize,
+        exclude: usize,
+        respect_fp22: bool,
+    ) -> Vec<usize> {
         if self.spin_all_adjacent {
             let mut all = Vec::with_capacity(BOARD_SLOTS);
             for entry in self.board.slots.iter() {
@@ -2860,7 +3034,7 @@ impl<'a> RunState<'a> {
                     continue;
                 }
                 // Fine print 22: symbols directly above or below are not adjacent.
-                if dx == 0 && self.has_fine_print(22) {
+                if respect_fp22 && dx == 0 && self.has_fine_print(22) {
                     continue;
                 }
                 let nx = x as i32 + dx;
@@ -2906,8 +3080,13 @@ impl<'a> RunState<'a> {
         result
     }
 
-    fn empty_neighbor_count(&self, x: usize, y: usize) -> i32 {
-        let mut count = 0;
+    fn empty_neighbor_slots(&self, x: usize, y: usize) -> Vec<usize> {
+        if self.spin_all_adjacent {
+            return (0..BOARD_SLOTS)
+                .filter(|&slot| self.board.slots[slot].is_none())
+                .collect();
+        }
+        let mut result = Vec::with_capacity(8);
         for dy in -1i32..=1 {
             for dx in -1i32..=1 {
                 if dx == 0 && dy == 0 {
@@ -2925,12 +3104,36 @@ impl<'a> RunState<'a> {
                 {
                     continue;
                 }
-                if self.board.slots[ny as usize * BOARD_COLS + nx as usize].is_none() {
-                    count += 1;
+                let slot = ny as usize * BOARD_COLS + nx as usize;
+                if self.board.slots[slot].is_none() && !result.contains(&slot) {
+                    result.push(slot);
                 }
             }
         }
-        count
+        if self.spin_corner_adjacent {
+            let corner = (x == 0 || x == BOARD_COLS - 1) && (y == 0 || y == BOARD_ROWS - 1);
+            if corner {
+                return (0..BOARD_SLOTS)
+                    .filter(|&slot| self.board.slots[slot].is_none())
+                    .collect();
+            }
+            for (cx, cy) in [
+                (0usize, 0usize),
+                (0, BOARD_ROWS - 1),
+                (BOARD_COLS - 1, 0),
+                (BOARD_COLS - 1, BOARD_ROWS - 1),
+            ] {
+                let slot = cy * BOARD_COLS + cx;
+                if self.board.slots[slot].is_none() && !result.contains(&slot) {
+                    result.push(slot);
+                }
+            }
+        }
+        result
+    }
+
+    fn empty_neighbor_count(&self, x: usize, y: usize) -> i32 {
+        self.empty_neighbor_slots(x, y).len() as i32
     }
 
     fn pick_group(&mut self, group: &str) -> Option<usize> {
@@ -3228,19 +3431,96 @@ impl<'a> RunState<'a> {
         let type_id=self.deck[index].type_id as usize;
         let def=&self.data.symbols[type_id];
         let mut flat=bonus[index];
-        if self.has_fine_print(26) && self.effective_symbol_rarity(type_id)=="very_rare" {flat-=self.fp_value(26,0) as i32;}
+        if def.name != "eldritch_beast"
+            && self.has_fine_print(26)
+            && self.effective_symbol_rarity(type_id) == "very_rare"
+        {
+            flat -= self.fp_value(26, 0) as i32;
+        }
         for (fp,group) in [(27,"eachother"),(33,"suit")] {
             if self.fp_affects(fp,&def.name) && def.groups.iter().any(|g|g==group) {flat-=self.fp_value(fp,0) as i32;}
         }
         for (name,fp) in [("d3",29),("d5",35)] {
             if def.name==name && self.has_fine_print(fp) {flat-=self.fp_value(fp,0) as i32;}
         }
-        let mut multiplier=mult[index]*self.permanent_mult_for(def)*self.spin_column_mult[x];
+        let mut multiplier = mult[index]
+            * self.deck[index].effective_multiplier()
+            * self.permanent_mult_for(def)
+            * self.spin_column_mult[x];
         if (def.name=="dwarf" && self.has_fine_print(28)) || (def.name=="monkey" && self.has_fine_print(32)) {
             multiplier*=0.5;
         }
         if def.groups.iter().any(|g|g=="scaler") && self.fp_affects(19,&def.name) {multiplier*=0.5;}
         (def.base_value+self.deck[index].bonus+self.permanent_bonus_for(def)+flat,multiplier)
+    }
+
+    fn apply_slow_bonus(
+        &mut self,
+        index: usize,
+        name: &str,
+        values: &[f64],
+        spin_bonus: &mut [i32],
+    ) {
+        let flag_reduction = self
+            .items_held
+            .iter()
+            .filter(|item_id| self.data.items[**item_id].name == "checkered_flag")
+            .map(|item_id| {
+                self.data.items[*item_id].values.first().copied().unwrap_or(0.0) as u32
+            })
+            .sum::<u32>()
+            * u32::from(name != "crow");
+        let fp12 = if self.fp_affects(12, name) {
+            self.fp_value(12, 0) as u32
+        } else {
+            0
+        };
+        let threshold = (values.get(1).copied().unwrap_or(3.0) as u32)
+            .saturating_sub(flag_reduction)
+            + fp12;
+        let instant = name != "crow" && self.has_spin_essence("checkered_flag_essence");
+        if instant || self.deck[index].times_displayed >= threshold.max(1) {
+            spin_bonus[index] += values.first().copied().unwrap_or(0.0) as i32;
+            self.deck[index].times_displayed = 0;
+        }
+    }
+
+    fn resolve_negative_value_effects(
+        &self,
+        entries: &[(usize, usize, usize)],
+        mult: &[f64],
+        spin_bonus: &mut [i32],
+        prev_form_income: &[i32],
+        tax_relief: i32,
+        tax_essence_bonus: Option<i32>,
+        fp16_pen: i32,
+        tax_item_applied: &mut HashSet<usize>,
+        tax_essence_used: &mut bool,
+        fp16_applied: &mut HashSet<usize>,
+    ) {
+        if tax_relief <= 0 && tax_essence_bonus.is_none() && fp16_pen <= 0 {
+            return;
+        }
+        for (index, x, _) in entries.iter().copied() {
+            let (sum, multiplier) = self.spin_coin_components(index, x, spin_bonus, mult);
+            let mut base_value = spawned_value(sum, multiplier) + prev_form_income[index];
+            if base_value < 0 && tax_relief > 0 && tax_item_applied.insert(index) {
+                spin_bonus[index] += tax_relief;
+                let (s2, m2) = self.spin_coin_components(index, x, spin_bonus, mult);
+                base_value = spawned_value(s2, m2) + prev_form_income[index];
+            }
+            if base_value < 0 && !*tax_essence_used {
+                if let Some(bonus) = tax_essence_bonus {
+                    spin_bonus[index] += bonus;
+                    *tax_essence_used = true;
+                    let (s2, m2) = self.spin_coin_components(index, x, spin_bonus, mult);
+                    base_value = spawned_value(s2, m2) + prev_form_income[index];
+                }
+            }
+            if base_value < 0 && fp16_pen > 0 && fp16_applied.insert(index) {
+                spin_bonus[index] -= fp16_pen;
+            }
+        }
     }
 
     fn resolve_spin_effects(&mut self) -> i32 {
@@ -3254,8 +3534,11 @@ impl<'a> RunState<'a> {
         self.start_spin_diagnostics();
         let deck_len = self.deck.len();
         let mut spin_bonus = vec![0i32; deck_len];
+        let mut prev_form_income = vec![0i32; deck_len];
         let mut dynamic_feeds: Vec<(usize,usize,f64)> = Vec::new();
+        let mut consumer_payouts: Vec<(usize, usize, i32, bool)> = Vec::new();
         let mut mult = vec![1.0f64; deck_len];
+        let mut uncond_slot_mult = [1.0f64; BOARD_SLOTS];
         let mut exits = vec![SymbolExit::Present; deck_len];
         let mut spawned: Vec<usize> = Vec::new();
         // Natural additions flush in effect order while no destruction is
@@ -3268,7 +3551,10 @@ impl<'a> RunState<'a> {
         let mut void_effects: Vec<(usize, usize, usize, i32, i32, bool)> = Vec::new();
         let mut extra_income = 0i32;
         let mut item_gains_sink: Vec<(String, i32)> = Vec::new();
-        let items_at_start = self.items_held.clone();
+        let mut start_item_counts: HashMap<usize, usize> = HashMap::new();
+        for &id in &self.items_held {
+            *start_item_counts.entry(id).or_default() += 1;
+        }
         let capsule_factor = self.capsule_multiplier();
         let looting_essence = self.data.essence_index.get("looting_glove_essence").copied()
             .filter(|id| self.essences_held.contains(id));
@@ -3289,6 +3575,13 @@ impl<'a> RunState<'a> {
                 }
             }
         }
+        let mut dealt_type_counts: HashMap<u16, i32> = HashMap::new();
+        for &(index, _, _) in &entries {
+            *dealt_type_counts.entry(self.deck[index].type_id).or_default() += 1;
+        }
+        let dealt_max_same = dealt_type_counts.values().copied().max().unwrap_or(0);
+        let dealt_all_different = dealt_type_counts.len() == entries.len();
+        let dealt_triple_adjacent = !self.clumped_members_of(&entries, 3, None).is_empty();
 
 
         if let Some(essence_id) = self
@@ -3312,6 +3605,9 @@ impl<'a> RunState<'a> {
             ranked.sort_unstable_by(|a, b| b.0.cmp(&a.0));
             for (_, index) in ranked.into_iter().take(2) {
                 mult[index] *= factor;
+                if let Some(slot) = self.board_slot_of(index) {
+                    uncond_slot_mult[slot] *= factor;
+                }
             }
             self.swapping_essence_swaps += 1;
             if self.swapping_essence_swaps >= need.max(1) {
@@ -3320,8 +3616,7 @@ impl<'a> RunState<'a> {
         }
 
         let mut destroy_turtle_item = false;
-        let mut egg_became_chick = false;
-        let mut chick_became_chicken = false;
+        let mut egg_became_chicken = false;
 
         self.spin_all_adjacent = self.has_essence("telescope_essence");
         self.spin_corner_adjacent = self.has_essence("protractor_essence");
@@ -3418,18 +3713,17 @@ impl<'a> RunState<'a> {
         self.tick_trigger_essences(&entries);
         self.spin_rarity_factor = self.compute_rarity_factor(&entries);
         // Quigley the Wolf turns every displayed dog into a wolf when the
-        // item is held (Godot registers this as a `type` change effect).
+        // item is held (`change_type` preserves the dog's `prev_data` payout,
+        // including its doglikes +2 bonus and modifiers, outside wolf multipliers).
         if quigley_conversion {
             if let Some(wolf) = self.data.symbol_id("wolf") {
-                for (index, _, _) in entries.iter().copied() {
-                    if self.data.symbols[self.deck[index].type_id as usize].name == "dog" {
+                for (index, x, y) in entries.iter().copied() {
+                    let dog_tid = self.deck[index].type_id as usize;
+                    if self.data.symbols[dog_tid].name == "dog" {
+                        prev_form_income[index] += self.quigley_dog_prev_value(index, x, y);
                         self.deck[index].type_id = wolf as u16;
-                        // Godot's `change_type` keeps the dog's original
-                        // `value` and the already-applied doglikes +2 bonus.
-                        // Swapping the type id here raises base 1 -> 2 and
-                        // makes the doglikes pass below see a wolf instead of
-                        // a dog, so the net correction is +1 per conversion.
-                        spin_bonus[index] += 1;
+                        self.deck[index].bonus = 0;
+                        self.deck[index].perm_mult = 1.0;
                     }
                 }
             }
@@ -3442,6 +3736,9 @@ impl<'a> RunState<'a> {
             }
         }
         let mut dove_attempts = HashSet::new();
+        let dove_destroyed: Vec<std::cell::Cell<bool>> = (0..deck_len)
+            .map(|_| std::cell::Cell::new(false))
+            .collect();
         let cannot_destroy: Vec<bool> = self.deck.iter().map(|symbol| {
             let def = &self.data.symbols[symbol.type_id as usize];
             (def.name == "spirit" && self.has_item("undertaker"))
@@ -3451,9 +3748,18 @@ impl<'a> RunState<'a> {
                 || (def.groups.iter().any(|g| g == "void") && self.fp_affects(36,&def.name))
         }).collect();
         let mut can_destroy = |target: usize| {
-            if cannot_destroy[target] { false }
-            else if dove_protected[target] { dove_attempts.insert(target); false } else { true }
+            if cannot_destroy[target] {
+                false
+            } else if dove_protected[target] {
+                dove_attempts.insert(target);
+                dove_destroyed[target].set(true);
+                false
+            } else {
+                true
+            }
         };
+        let mut deferred_dove_attempts: Vec<usize> = Vec::new();
+        let mut dove_giver_blocks: HashSet<usize> = HashSet::new();
 
         // Reverse adjacency effects: symbols carrying these groups gain a
         // bonus for every adjacent source symbol (dog/bee/omelette).
@@ -3475,6 +3781,7 @@ impl<'a> RunState<'a> {
 
         let mut ninja_mouse_targets = HashSet::new();
         let mut rusty_gear_targets = HashSet::new();
+        let mut rusty_gear_done = false;
         for item_id in self.items_held.clone() {
             let item = &self.data.items[item_id];
             let name = item.name.clone();
@@ -3538,71 +3845,13 @@ impl<'a> RunState<'a> {
                     }
                 }
             }
-            if name == "rusty_gear" {
-                // Godot's `make_clumps` builds connected components of
-                // adjacent identical icons (8 neighbours).  Rusty gear only
-                // fires for a clump of at least values[0] (=3) icons, and
-                // then multiplies exactly the icons of types that collected
-                // at least values[0] members in such clumps.  Counting all
-                // copies of a type on the board is not the same rule.
+            if name == "rusty_gear" && !rusty_gear_done {
+                rusty_gear_done = true;
                 let threshold = v0.max(1.0) as usize;
                 let factor = if v1 > 1.0 { v1 } else { 2.0 };
-                let mut pos: HashMap<usize, (usize, usize)> = HashMap::new();
-                let mut by_slot: HashMap<(usize, usize), usize> = HashMap::new();
-                for (index, x, y) in entries.iter().copied() {
-                    pos.insert(index, (x, y));
-                    by_slot.insert((x, y), index);
-                }
-                let mut visited: HashSet<usize> = HashSet::new();
-                let mut clump_members: HashMap<u16, Vec<usize>> = HashMap::new();
-                for (index, _, _) in entries.iter().copied() {
-                    if !visited.insert(index) {
-                        continue;
-                    }
-                    let mut clump = vec![index];
-                    let mut cursor = 0;
-                    while cursor < clump.len() {
-                        let cur = clump[cursor];
-                        cursor += 1;
-                        let (cx, cy) = pos[&cur];
-                        for dy in -1i32..=1 {
-                            for dx in -1i32..=1 {
-                                if dx == 0 && dy == 0 {
-                                    continue;
-                                }
-                                let nx = cx as i32 + dx;
-                                let ny = cy as i32 + dy;
-                                if nx < 0 || ny < 0 {
-                                    continue;
-                                }
-                                let Some(other) = by_slot.get(&(nx as usize, ny as usize))
-                                else {
-                                    continue;
-                                };
-                                if self.deck[*other].type_id != self.deck[index].type_id
-                                    || !visited.insert(*other)
-                                {
-                                    continue;
-                                }
-                                clump.push(*other);
-                            }
-                        }
-                    }
-                    if clump.len() >= threshold {
-                        clump_members
-                            .entry(self.deck[index].type_id)
-                            .or_default()
-                            .extend(clump);
-                    }
-                }
-                for (_, members) in clump_members {
-                    if members.len() >= threshold {
-                        for index in members {
-                            if !exits[index].is_gone() {
-                                mult[index] *= factor;
-                                rusty_gear_targets.insert(index);
-                            }
-                        }
+                for index in self.clumped_members_of(&entries, threshold, None) {
+                    if !exits[index].is_gone() && rusty_gear_targets.insert(index) {
+                        mult[index] *= factor;
                     }
                 }
             }
@@ -3769,6 +4018,53 @@ impl<'a> RunState<'a> {
                 .retain(|item_id| self.data.items[*item_id].name != "turtle_and_rabbit");
         }
 
+        let tax_relief: i32 = self
+            .items_held
+            .iter()
+            .filter(|id| self.data.items[**id].name == "tax_evasion")
+            .map(|id| {
+                self.data.items[*id]
+                    .values
+                    .first()
+                    .copied()
+                    .unwrap_or(1.0) as i32
+            })
+            .sum();
+        let tax_essence = self
+            .data
+            .essence_index
+            .get("tax_evasion_essence")
+            .copied();
+        let tax_essence_bonus = tax_essence
+            .filter(|id| self.essences_held.contains(id))
+            .map(|id| {
+                self.data.essences[id]
+                    .values
+                    .first()
+                    .copied()
+                    .unwrap_or(25.0) as i32
+            });
+        let fp16_pen = if self.has_fine_print(16) {
+            self.fp_value(16, 0) as i32
+        } else {
+            0
+        };
+        let mut tax_item_applied = HashSet::new();
+        let mut tax_essence_used = false;
+        let mut fp16_applied = HashSet::new();
+        self.resolve_negative_value_effects(
+            &entries,
+            &mult,
+            &mut spin_bonus,
+            &prev_form_income,
+            tax_relief,
+            tax_essence_bonus,
+            fp16_pen,
+            &mut tax_item_applied,
+            &mut tax_essence_used,
+            &mut fp16_applied,
+        );
+
         let mut dog_targets: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
         let mut omelette_targets: std::collections::BTreeSet<usize> =
             std::collections::BTreeSet::new();
@@ -3836,6 +4132,7 @@ impl<'a> RunState<'a> {
                 if self.has_group(self.deck[n].type_id as usize,"poslikes") && self.can_remove_symbol(n) {
                     exits[n] = SymbolExit::Removed;
                     self.deck[index].bonus += gain;
+                    consumer_payouts.push((index, n, gain, true));
                 }
             }
         }
@@ -3864,7 +4161,28 @@ impl<'a> RunState<'a> {
             }
         }
         let mut ore_births = HashMap::new();
-        for (index, x, y) in entries.iter().copied() {
+        let mut diamond_eachother_applied: HashMap<usize, i32> = HashMap::new();
+        let mut coal_transformed: Vec<(usize, usize, usize, usize)> = Vec::new();
+        // Wine matures at `times_displayed == threshold` even if an eater
+        // destroys it earlier in the pass (`dwarf` then sees the +1 bonus).
+        for &(index, _, _) in &entries {
+            let type_id = self.deck[index].type_id as usize;
+            let def = &self.data.symbols[type_id];
+            if def.name == "wine"
+                && !self.fp_affects(15, "wine")
+                && self.deck[index].saved == 0
+            {
+                let need = def.values.get(1).copied().unwrap_or(8.0) as u32;
+                let displayed = self.deck[index]
+                    .times_displayed
+                    .max(self.deck[index].times_coins_given + 1);
+                if displayed >= need {
+                    self.deck[index].bonus += def.values.first().copied().unwrap_or(1.0) as i32;
+                    self.deck[index].saved = 1;
+                }
+            }
+        }
+        for (entry_pos, (index, x, y)) in entries.iter().copied().enumerate() {
             if !exits[index].is_gone() && !item_destroy_chances.is_empty() {
                 let type_id = self.deck[index].type_id as usize;
                 for (group, chance) in item_destroy_chances.iter().copied() {
@@ -3886,13 +4204,11 @@ impl<'a> RunState<'a> {
             {
                 ore_births.insert(index,self.roll_ore_gems(type_id));
             }
-            if exits[index] == SymbolExit::Removed { continue; }
             if exits[index].is_gone() {
                 // Godot registers every icon's conditional effects before any
-                // of them resolves, so an icon destroyed earlier in the pass
-                // still applies the effects it already registered.  Only the
-                // deterministic, outgoing ones are replayed here; rolls and
-                // self-triggered effects stay with the registration phase.
+                // of them resolves, so an icon destroyed or removed earlier in the
+                // pass still applies the deterministic outgoing and positional
+                // effects it already registered.
                 let v0 = values.first().copied().unwrap_or(0.0);
                 match name.as_str() {
                     "bee" | "light_bulb" | "dame" | "dwarven_anvil" | "chef" => {
@@ -3965,13 +4281,47 @@ impl<'a> RunState<'a> {
                             if !exits[*n].is_gone() { exits[*n] = SymbolExit::Destroyed; } self.note_consumption(index, *n);
                             if name == "cat" {
                                 spin_bonus[index] += gain;
+                                consumer_payouts.push((index, *n, gain, false));
                             } else if name == "mrs_fruit" {
-                                self.deck[index].bonus += v0 as i32;
+                                let fruit_gain = v0 as i32;
+                                self.deck[index].bonus += fruit_gain;
+                                consumer_payouts.push((index, *n, fruit_gain, true));
                             } else if name == "monkey" || name == "dwarf" {
                                 dynamic_feeds.push((index,*n,v0));
+                                consumer_payouts.push((index, *n, 0, false));
                             } else {
                                 spin_bonus[index] += gain;
+                                consumer_payouts.push((index, *n, gain, false));
                             }
+                        }
+                    }
+                    "anchor" => {
+                        if (x == 0 || x == BOARD_COLS - 1) && (y == 0 || y == BOARD_ROWS - 1) {
+                            spin_bonus[index] += v0 as i32;
+                        }
+                    }
+                    "crab" => {
+                        for (other, _, other_y) in entries.iter().copied() {
+                            if other != index
+                                && other_y == y
+                                && self.data.symbols[self.deck[other].type_id as usize].name == "crab"
+                            {
+                                spin_bonus[other] += v0 as i32;
+                            }
+                        }
+                    }
+                    "snail" | "turtle" => {
+                        self.apply_slow_bonus(index, &name, &values, &mut spin_bonus);
+                    }
+                    "buffing_powder" => {
+                        let copies = self.capsule_multiplier();
+                        let multiplier = v0.max(1.0).powi(copies);
+                        for n in &neighbors {
+                            self.grow_when_buffed_by(*n, true);
+                            mult[*n] *= multiplier;
+                        }
+                        for nslot in self.adjacent_slots(x, y) {
+                            uncond_slot_mult[nslot] *= multiplier;
                         }
                     }
                     _ => {}
@@ -3981,7 +4331,10 @@ impl<'a> RunState<'a> {
             if dove_protected[index] && matches!(name.as_str(),
                 "chemical_seven"|"lucky_capsule"|"rarity_capsule"|"hustler"|"time_capsule"|
                 "tedium_capsule"|"item_capsule"|"removal_capsule"|"reroll_capsule"|"essence_capsule"|"midas_bomb") {
-                can_destroy(index);
+                dove_destroyed[index].set(true);
+                if !matches!(name.as_str(), "chemical_seven" | "midas_bomb") || self.has_destroyed_cond_effect_on(index, x, y) {
+                    can_destroy(index);
+                }
                 continue;
             }
             if self.has_group(type_id,"hex") && (self.has_item("holy_water") || self.holy_water_active) { continue; }
@@ -4043,7 +4396,9 @@ impl<'a> RunState<'a> {
                         {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
-                            spin_bonus[index] += values.get(1).copied().unwrap_or(40.0) as i32;
+                            let gain = values.get(1).copied().unwrap_or(40.0) as i32;
+                            spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4097,7 +4452,9 @@ impl<'a> RunState<'a> {
                         if self.data.symbols[self.deck[*n].type_id as usize].name == "milk" {
                             if !can_destroy(*n) { continue; }
                             if !exits[*n].is_gone() { exits[*n] = SymbolExit::Destroyed; } self.note_consumption(index, *n);
-                            spin_bonus[index] += values.first().copied().unwrap_or(9.0) as i32;
+                            let gain = values.first().copied().unwrap_or(9.0) as i32;
+                            spin_bonus[index] += gain;
+                            consumer_payouts.push((index, *n, gain, false));
                         }
                     }
                 }
@@ -4106,7 +4463,9 @@ impl<'a> RunState<'a> {
                         if self.data.symbols[self.deck[n].type_id as usize].name == "cheese" {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
-                            spin_bonus[index] += values.first().copied().unwrap_or(20.0) as i32;
+                            let gain = values.first().copied().unwrap_or(20.0) as i32;
+                            spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4115,7 +4474,9 @@ impl<'a> RunState<'a> {
                         if self.data.symbols[self.deck[n].type_id as usize].name == "honey" {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
-                            spin_bonus[index] += values.first().copied().unwrap_or(40.0) as i32;
+                            let gain = values.first().copied().unwrap_or(40.0) as i32;
+                            spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4126,6 +4487,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4136,6 +4498,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4146,6 +4509,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4168,10 +4532,18 @@ impl<'a> RunState<'a> {
                 "midas_bomb" => {
                     let factor = values.first().copied().unwrap_or(7.0) as i32;
                     for n in &neighbors {
-                        if exits[*n].is_gone() {
+                        if exits[*n].is_gone() || cannot_destroy[*n] {
                             continue;
                         }
-                        if !can_destroy(*n) { continue; }
+                        if dove_protected[*n] {
+                            dove_destroyed[*n].set(true);
+                            if let Some(nslot) = self.board_slot_of(*n) {
+                                if self.has_destroyed_cond_effect_on(*n, nslot % BOARD_COLS, nslot / BOARD_COLS) {
+                                    can_destroy(*n);
+                                }
+                            }
+                            continue;
+                        }
                         self.note_consumption(index, *n); exits[*n] = SymbolExit::Destroyed;
                         self.grow_when_buffed(*n);
                         mult[*n] *= factor as f64;
@@ -4230,7 +4602,22 @@ impl<'a> RunState<'a> {
                         ) && !exits[n].is_gone()
                             && !self.fp_affects(10, &neighbor_name)
                         {
-                            if !can_destroy(n) { continue; }
+                            if cannot_destroy[n] { continue; }
+                            if dove_destroyed[index].get() || dove_destroyed[n].get() {
+                                dove_destroyed[index].set(true);
+                                dove_destroyed[n].set(true);
+                                continue;
+                            }
+                            let target_ok = can_destroy(n);
+                            let giver_ok = can_destroy(index);
+                            if !target_ok || !giver_ok {
+                                dove_destroyed[index].set(true);
+                                dove_destroyed[n].set(true);
+                                if dove_protected[index] && self.has_destroyed_cond_effect_on(index, x, y) {
+                                    dove_giver_blocks.insert(index);
+                                }
+                                continue;
+                            }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             opened = true;
                             self.grow_when_buffed(n);
@@ -4247,6 +4634,7 @@ impl<'a> RunState<'a> {
                             if exits[n] != SymbolExit::Removed && !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             self.deck[index].bonus += gain;
+                            consumer_payouts.push((index, n, gain, true));
                         }
                     }
                 }
@@ -4259,6 +4647,7 @@ impl<'a> RunState<'a> {
                             if exits[n] != SymbolExit::Removed && !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             self.deck[index].bonus += gain;
+                            consumer_payouts.push((index, n, gain, true));
                         }
                     }
                 }
@@ -4270,6 +4659,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             self.deck[index].bonus += gain;
+                            consumer_payouts.push((index, n, gain, true));
                         }
                     }
                 }
@@ -4282,6 +4672,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             dynamic_feeds.push((index,n,gain));
+                            consumer_payouts.push((index, n, 0, false));
                         }
                     }
                 }
@@ -4294,7 +4685,22 @@ impl<'a> RunState<'a> {
                             && !exits[n].is_gone()
                             && !self.fp_affects(10, &chest_name)
                         {
-                            if !can_destroy(n) { continue; }
+                            if cannot_destroy[n] { continue; }
+                            if dove_destroyed[index].get() || dove_destroyed[n].get() {
+                                dove_destroyed[index].set(true);
+                                dove_destroyed[n].set(true);
+                                continue;
+                            }
+                            let target_ok = can_destroy(n);
+                            let giver_ok = can_destroy(index);
+                            if !target_ok || !giver_ok {
+                                dove_destroyed[index].set(true);
+                                dove_destroyed[n].set(true);
+                                if dove_protected[index] && self.has_destroyed_cond_effect_on(index, x, y) {
+                                    dove_giver_blocks.insert(index);
+                                }
+                                continue;
+                            }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             opened = true;
                         }
@@ -4357,6 +4763,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4376,11 +4783,14 @@ impl<'a> RunState<'a> {
                         if target_is_thief {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
-                            spin_bonus[index] += gain + contract_bonus;
+                            let payout = gain + contract_bonus;
+                            spin_bonus[index] += payout;
+                            consumer_payouts.push((index, n, payout, false));
                         } else if contract_bonus > 0 && target_is_human {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += contract_bonus;
+                            consumer_payouts.push((index, n, contract_bonus, false));
                         }
                     }
                 }
@@ -4414,7 +4824,9 @@ impl<'a> RunState<'a> {
                         })
                         .count() as i32
                         - 1;
-                    spin_bonus[index] += count.max(0);
+                    let applied = count.max(0);
+                    spin_bonus[index] += applied;
+                    diamond_eachother_applied.insert(index, applied);
                 }
                 "watermelon" => {
                     let count = entries
@@ -4507,6 +4919,7 @@ impl<'a> RunState<'a> {
                             self.deck[index].type_id = diamond as u16;
                             self.deck[index].times_displayed = 0;
                             self.refresh_transformed_symbol_rolls(index,&entries,&exits);
+                            coal_transformed.push((entry_pos, index, x, y));
                             if let Some(id) = self.data.essence_index.get("time_machine_essence").copied().filter(|id| self.essences_held.contains(id)) {
                                 *self.essence_saved.entry(id).or_default() += 1;
                             }
@@ -4607,27 +5020,7 @@ impl<'a> RunState<'a> {
                     }
                 }
                 "snail" | "sloth" | "turtle" | "owl" | "magpie" | "crow" => {
-                    let flag_reduction = self
-                        .items_held
-                        .iter()
-                        .filter(|item_id| self.data.items[**item_id].name == "checkered_flag")
-                        .map(|item_id| {
-                            self.data.items[*item_id].values.first().copied().unwrap_or(0.0) as u32
-                        })
-                        .sum::<u32>() * u32::from(name != "crow");
-                    let fp12 = if self.fp_affects(12, &name) {
-                        self.fp_value(12, 0) as u32
-                    } else {
-                        0
-                    };
-                    let threshold = (values.get(1).copied().unwrap_or(3.0) as u32)
-                        .saturating_sub(flag_reduction)
-                        + fp12;
-                    let instant = name != "crow" && self.has_spin_essence("checkered_flag_essence");
-                    if instant || self.deck[index].times_displayed >= threshold.max(1) {
-                        spin_bonus[index] += values.first().copied().unwrap_or(0.0) as i32;
-                        self.deck[index].times_displayed = 0;
-                    }
+                    self.apply_slow_bonus(index, &name, &values, &mut spin_bonus);
                 }
                 "robin_hood" => {
                     let flag_reduction = self
@@ -4660,15 +5053,11 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += steal;
+                            consumer_payouts.push((index, n, steal, false));
                         }
                     }
                 }
-                "wine" => {
-                    if self.deck[index].saved == 0 && self.deck[index].times_coins_given + 1 >= values.get(1).copied().unwrap_or(8.0) as u32 {
-                        self.deck[index].bonus += values.first().copied().unwrap_or(1.0) as i32;
-                        self.deck[index].saved = 1;
-                    }
-                }
+                "wine" => {}
                 "tomb" => {
                     if chance_allowed
                         && self.rng.unit() * 100.0
@@ -4687,6 +5076,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             spin_bonus[index] += gain;
+                            consumer_payouts.push((index, n, gain, false));
                         }
                     }
                 }
@@ -4891,6 +5281,7 @@ impl<'a> RunState<'a> {
                         });
                     let multiplier = values.first().copied().unwrap_or(2.0);
                     let mut hit: Vec<usize> = Vec::new();
+                    let mut hit_slots: Vec<usize> = Vec::new();
                     for direction in chosen {
                         let (dx, dy) = offsets[direction - 1];
                         let mut cx = x as i32 + dx;
@@ -4900,9 +5291,12 @@ impl<'a> RunState<'a> {
                             && cy >= 0
                             && cy < BOARD_ROWS as i32
                         {
-                            if let Some(other) =
-                                self.board.slots[cy as usize * BOARD_COLS + cx as usize]
-                            {
+                            let slot = cy as usize * BOARD_COLS + cx as usize;
+                            if !hit_slots.contains(&slot) {
+                                hit_slots.push(slot);
+                                uncond_slot_mult[slot] *= multiplier;
+                            }
+                            if let Some(other) = self.board.slots[slot] {
                                 if !exits[other].is_gone() && !hit.contains(&other) {
                                     hit.push(other);
                                     self.grow_when_buffed(other);
@@ -4930,8 +5324,11 @@ impl<'a> RunState<'a> {
                     let copies = self.capsule_multiplier();
                     let multiplier = values.first().copied().unwrap_or(2.0).powi(copies);
                     for n in neighbors {
-                        self.grow_when_buffed(n);
+                        self.grow_when_buffed_by(n, true);
                         mult[n] *= multiplier;
+                    }
+                    for nslot in self.adjacent_slots(x, y) {
+                        uncond_slot_mult[nslot] *= multiplier;
                     }
                     destroy_self = true;
                 }
@@ -5074,6 +5471,7 @@ impl<'a> RunState<'a> {
                             if !can_destroy(n) { continue; }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             dynamic_feeds.push((index,n,gain));
+                            consumer_payouts.push((index, n, 0, false));
                         }
                     }
                 }
@@ -5095,7 +5493,22 @@ impl<'a> RunState<'a> {
                             || (self.has_spin_essence("dark_humor_essence") && self.data.symbols[self.deck[n].type_id as usize].name == "comedian"))
                             && !exits[n].is_gone()
                         {
-                            if !can_destroy(n) { continue; }
+                            if cannot_destroy[n] { continue; }
+                            if dove_destroyed[index].get() || dove_destroyed[n].get() {
+                                dove_destroyed[index].set(true);
+                                dove_destroyed[n].set(true);
+                                continue;
+                            }
+                            let target_ok = can_destroy(n);
+                            let giver_ok = can_destroy(index);
+                            if !target_ok || !giver_ok {
+                                dove_destroyed[index].set(true);
+                                dove_destroyed[n].set(true);
+                                if dove_protected[index] && self.has_destroyed_cond_effect_on(index, x, y) {
+                                    dove_giver_blocks.insert(index);
+                                }
+                                continue;
+                            }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
                             eaten = true;
                         }
@@ -5119,8 +5532,7 @@ impl<'a> RunState<'a> {
                     let (bonus, born, egg_grew, chick_grew) = self.grow_chicken_and_lay(index);
                     spin_bonus[index] += bonus;
                     spawned.extend(born);
-                    egg_became_chick |= egg_grew;
-                    chick_became_chicken |= chick_grew;
+                    egg_became_chicken |= egg_grew && chick_grew;
                 }
                 "lucky_capsule" => {
                     if !self.fp_affects(37, "lucky_capsule") {
@@ -5144,8 +5556,105 @@ impl<'a> RunState<'a> {
                 _ => {}
             }
             for order in additions_before..spawned.len() { spawn_origins.insert(order,index); }
-            if destroy_self && can_destroy(index) {
-                if can_destroy(index) { exits[index] = SymbolExit::Destroyed; }
+            if destroy_self {
+                let is_non_death_self_destroy = matches!(
+                    self.data.symbols[self.deck[index].type_id as usize].name.as_str(),
+                    "spirit" | "bubble" | "light_bulb" | "dud" | "bar_of_soap" | "mine"
+                );
+                if cannot_destroy[index] {
+                    // Immune symbols cannot be destroyed.
+                } else if dove_protected[index] {
+                    if !is_non_death_self_destroy || self.has_destroyed_cond_effect_on(index, x, y) {
+                        deferred_dove_attempts.push(index);
+                        dove_destroyed[index].set(true);
+                    }
+                } else {
+                    exits[index] = SymbolExit::Destroyed;
+                }
+            }
+        }
+
+        // Reconcile effects for `coal -> diamond` transformations that happened
+        // mid-spin: updated `diamond` eachother counts, `cleaning_rag`,
+        // earlier adjacent `dame`/`light_bulb`, and `rusty_gear` if it had not
+        // already triggered at spin start.
+        if !coal_transformed.is_empty() {
+            if let Some(diamond_id) = self.data.symbol_id("diamond") {
+                let total_diamonds = entries
+                    .iter()
+                    .filter(|(idx, _, _)| self.deck[*idx].type_id as usize == diamond_id)
+                    .count() as i32;
+                let desired_eachother = (total_diamonds - 1).max(0);
+                for (idx, _, _) in entries.iter().copied() {
+                    if self.deck[idx].type_id as usize == diamond_id {
+                        let prev = diamond_eachother_applied.get(&idx).copied().unwrap_or(0);
+                        spin_bonus[idx] += desired_eachother - prev;
+                    }
+                }
+                let cleaning_rag_bonus: i32 = self
+                    .items_held
+                    .iter()
+                    .filter(|id| self.data.items[**id].name == "cleaning_rag")
+                    .map(|id| self.data.items[*id].values.first().copied().unwrap_or(0.0) as i32)
+                    .sum();
+                let entry_pos_of: HashMap<usize, usize> = entries
+                    .iter()
+                    .enumerate()
+                    .map(|(pos, (idx, _, _))| (*idx, pos))
+                    .collect();
+                for &(coal_pos, idx, cx, cy) in &coal_transformed {
+                    spin_bonus[idx] += cleaning_rag_bonus;
+                    if exits[idx].is_gone() {
+                        continue;
+                    }
+                    for n in self.neighbor_indexes(cx, cy, idx) {
+                        let Some(&n_pos) = entry_pos_of.get(&n) else { continue; };
+                        if n_pos >= coal_pos || exits[n] == SymbolExit::Removed {
+                            continue;
+                        }
+                        let n_tid = self.deck[n].type_id as usize;
+                        let n_name = self.data.symbols[n_tid].name.as_str();
+                        if n_name == "dame" {
+                            let factor = self.data.symbols[n_tid].values.first().copied().unwrap_or(2.0);
+                            self.grow_when_buffed(idx);
+                            mult[idx] *= factor;
+                        } else if n_name == "light_bulb" {
+                            let bulb_vals = &self.data.symbols[n_tid].values;
+                            let factor = bulb_vals.first().copied().unwrap_or(2.0);
+                            let threshold = bulb_vals.get(1).copied().unwrap_or(5.0) as i32;
+                            self.grow_when_buffed(idx);
+                            mult[idx] *= factor;
+                            if !exits[n].is_gone() {
+                                self.deck[n].saved += 1;
+                                if self.deck[n].saved >= threshold {
+                                    if cannot_destroy[n] {
+                                        // immune
+                                    } else if dove_protected[n] {
+                                        if let Some(nslot) = self.board_slot_of(n) {
+                                            if self.has_destroyed_cond_effect_on(n, nslot % BOARD_COLS, nslot / BOARD_COLS) {
+                                                deferred_dove_attempts.push(n);
+                                            }
+                                        }
+                                    } else {
+                                        exits[n] = SymbolExit::Destroyed;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if rusty_gear_done && rusty_gear_targets.is_empty() {
+                    if let Some(&rg_id) = self.data.item_index.get("rusty_gear") {
+                        let rg = &self.data.items[rg_id];
+                        let threshold = rg.values.first().copied().unwrap_or(3.0).max(1.0) as usize;
+                        let factor = rg.values.get(1).copied().filter(|v| *v > 1.0).unwrap_or(2.0);
+                        for idx in self.clumped_members_of(&entries, threshold, None) {
+                            if !exits[idx].is_gone() && rusty_gear_targets.insert(idx) {
+                                mult[idx] *= factor;
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -5153,8 +5662,11 @@ impl<'a> RunState<'a> {
         // per-spin effects in the same spin in Godot: the next `check_effects`
         // pass registers them before `check_values`.
         for item_id in self.items_held.clone() {
-            if items_at_start.contains(&item_id) {
-                continue;
+            if let Some(rem) = start_item_counts.get_mut(&item_id) {
+                if *rem > 0 {
+                    *rem -= 1;
+                    continue;
+                }
             }
             let item = &self.data.items[item_id];
             let name = item.name.clone();
@@ -5234,7 +5746,7 @@ impl<'a> RunState<'a> {
             extra_income += flat_income;
         }
 
-        if egg_became_chick && chick_became_chicken && self.has_essence("chicken_coop_essence") {
+        if egg_became_chicken && self.has_essence("chicken_coop_essence") {
             let bonus = self
                 .data
                 .essence_index
@@ -5265,31 +5777,6 @@ impl<'a> RunState<'a> {
         // destroyed icons have turned into empty cells.  The two therefore
         // see slightly different neighbourhoods.
         if !void_effects.is_empty() {
-            let effective_empties = |x: usize, y: usize, exits: &[SymbolExit]| -> i32 {
-                let mut count = 0;
-                for dy in -1i32..=1 {
-                    for dx in -1i32..=1 {
-                        if (dx == 0 && dy == 0) || (dx == 0 && self.has_fine_print(22)) {
-                            continue;
-                        }
-                        let nx = x as i32 + dx;
-                        let ny = y as i32 + dy;
-                        if nx < 0
-                            || nx >= BOARD_COLS as i32
-                            || ny < 0
-                            || ny >= BOARD_ROWS as i32
-                        {
-                            continue;
-                        }
-                        match self.board.slots[ny as usize * BOARD_COLS + nx as usize] {
-                            None => count += 1,
-                            Some(other) if exits[other].is_gone() => count += 1,
-                            _ => {}
-                        }
-                    }
-                }
-                count
-            };
             for &(index, x, y, _, threshold, protected) in &void_effects {
                 if !protected
                     && !exits[index].is_gone()
@@ -5297,9 +5784,6 @@ impl<'a> RunState<'a> {
                 {
                     if can_destroy(index) { exits[index] = SymbolExit::Destroyed; }
                 }
-            }
-            for &(_, x, y, gain, _, _) in &void_effects {
-                extra_income += effective_empties(x, y, &exits) * gain;
             }
         }
 
@@ -5366,9 +5850,12 @@ impl<'a> RunState<'a> {
                 && self.deck[index].times_displayed as i32 >= self.timed_destroy_threshold("frozen_fossil",def.values[0] as i32) - fossil_progress * def.values[1] as i32
                 && can_destroy(index) { exits[index] = SymbolExit::Destroyed; }
         }
+        dove_attempts.extend(deferred_dove_attempts);
         for (index,x,y) in entries.iter().copied() {
             if self.data.symbols[self.deck[index].type_id as usize].name == "dove" {
-                let count = self.neighbor_indexes(x,y,index).iter().filter(|n| dove_attempts.contains(n)).count() as i32;
+                let neighbors = self.neighbor_indexes(x,y,index);
+                let count = neighbors.iter().filter(|n| dove_attempts.contains(n)).count() as i32
+                    + neighbors.iter().filter(|n| dove_giver_blocks.contains(n)).count() as i32;
                 let gain = self.data.symbols[self.deck[index].type_id as usize].values[0] as i32;
                 self.deck[index].bonus += count * gain;
             }
@@ -5380,7 +5867,7 @@ impl<'a> RunState<'a> {
                 SymbolExit::Removed => {
                     let id = self.deck[index].type_id;
                     self.removed_history.push(id);
-                    extra_income += self.removal_payout(id as usize);
+                    spin_bonus[index] += self.removal_payout(id as usize);
                     if self.data.symbols[id as usize].name == "oyster" {
                         if let Some(pearl) = self.data.symbol_id("pearl") { spawned.push(pearl); }
                     }
@@ -5390,7 +5877,6 @@ impl<'a> RunState<'a> {
         }
         let destroyed_count = exits.iter().filter(|exit| exit.is_destroyed()).count() as i32;
         let destroyed_mask: Vec<bool> = exits.iter().map(|exit| exit.is_destroyed()).collect();
-        let gone_mask: Vec<bool> = exits.iter().map(|exit| exit.is_gone()).collect();
         extra_income += self.tick_permanent_essences(&entries, &destroyed_mask, destroyed_count);
 
         for (index, _, _) in entries.iter().copied() {
@@ -5401,6 +5887,9 @@ impl<'a> RunState<'a> {
             let name = self.data.symbols[type_id].name.as_str();
             self.queue_revivals(index,&mut spawned,&mut spawned_revivals);
             if self.has_group(type_id,"box") {
+                if self.fp_affects(9, name) {
+                    spin_bonus[index] -= self.fp_value(9, 0) as i32;
+                }
                 for &id in &self.items_held {
                     if self.data.items[id].name == "looting_glove" { mult[index] *= self.data.items[id].values[0]; }
                 }
@@ -5446,8 +5935,7 @@ impl<'a> RunState<'a> {
                     }
                 }
                 "lockbox" | "safe" | "treasure_chest" | "mega_chest" => {
-                    let penalty = if self.fp_affects(9,name) { self.fp_value(9,0) } else { 0.0 };
-                    spin_bonus[index] += (self.data.symbols[type_id].values[0] - penalty).max(0.0) as i32;
+                    spin_bonus[index] += self.data.symbols[type_id].values[0] as i32;
                 }
                 "chemical_seven" => spin_bonus[index] += self.data.symbols[type_id].values[0] as i32,
                 "lucky_capsule" | "tedium_capsule" => {
@@ -5547,7 +6035,8 @@ impl<'a> RunState<'a> {
                         } else {
                             0
                         };
-                        let count = ((1 - fp11).max(0) * self.grave_robber_mult).max(0);
+                        // Godot's `fp_mod -= fp.values[0]` + `mult - fp_mod` adds +fp11.
+                        let count = (self.grave_robber_mult + fp11).max(0);
                         for _ in 0..count {
                             spawned.push(spirit);
                         }
@@ -5560,14 +6049,13 @@ impl<'a> RunState<'a> {
                         } else {
                             0
                         };
-                        let count = ((self.data.symbols[type_id]
+                        let count = (self.data.symbols[type_id]
                             .values
                             .get(1)
                             .copied()
                             .unwrap_or(4.0) as i32
-                            - fp11)
-                            .max(0)
-                            * self.grave_robber_mult)
+                            * self.grave_robber_mult
+                            + fp11)
                             .max(0);
                         for _ in 0..count {
                             spawned.push(spirit);
@@ -5581,14 +6069,13 @@ impl<'a> RunState<'a> {
                         } else {
                             0
                         };
-                        let count = ((self.data.symbols[type_id]
+                        let count = (self.data.symbols[type_id]
                             .values
                             .first()
                             .copied()
                             .unwrap_or(2.0) as i32
-                            - fp11)
-                            .max(0)
-                            * self.grave_robber_mult)
+                            * self.grave_robber_mult
+                            + fp11)
                             .max(0);
                         for _ in 0..count {
                             spawned.push(spirit);
@@ -5782,10 +6269,10 @@ impl<'a> RunState<'a> {
         for (index, _, _) in entries.iter().copied() {
             *type_counts.entry(self.deck[index].type_id).or_default() += 1;
         }
-        let max_same = type_counts.values().copied().max().unwrap_or(0);
-        // `check_effects` re-runs item condition checks after icons have been
-        // destroyed, so a condition that only becomes true on the thinner
-        // board still fires that spin.
+        let post_max_same = type_counts.values().copied().max().unwrap_or(0);
+        // `check_effects` re-runs item condition checks after mid-spin transformations
+        // (`coal -> diamond`) and after icons have been destroyed, latching `symbol_trigger`
+        // once true on any pass (`Item.tscn:1136`).
         let mut survivor_type_counts: HashMap<u16, i32> = HashMap::new();
         for index in &survivors {
             *survivor_type_counts
@@ -5795,20 +6282,18 @@ impl<'a> RunState<'a> {
         let survivor_max_same = survivor_type_counts.values().copied().max().unwrap_or(0);
         let survivor_empty_count = (BOARD_SLOTS - survivors.len()) as i32;
         let survivor_all_different = survivor_type_counts.len() == survivors.len();
-        let all_different = type_counts.len() == entries.len();
-        let mut triple_adjacent = false;
-        for (index, x, y) in entries.iter().copied() {
-            let type_id = self.deck[index].type_id;
-            let same_neighbors = self
-                .neighbor_indexes(x, y, index)
-                .iter()
-                .filter(|neighbor| self.deck[**neighbor].type_id == type_id)
-                .count();
-            if same_neighbors >= 2 {
-                triple_adjacent = true;
-                break;
-            }
-        }
+        let post_all_different = type_counts.len() == entries.len();
+        let post_triple_adjacent = !self.clumped_members_of(&entries, 3, None).is_empty();
+        let survivor_entries: Vec<(usize, usize, usize)> = entries
+            .iter()
+            .copied()
+            .filter(|(index, _, _)| !exits[*index].is_gone())
+            .collect();
+        let survivor_triple_adjacent =
+            !self.clumped_members_of(&survivor_entries, 3, None).is_empty();
+        let any_all_different = dealt_all_different || post_all_different || survivor_all_different;
+        let any_triple_adjacent =
+            dealt_triple_adjacent || post_triple_adjacent || survivor_triple_adjacent;
         let destroyed_minerlikes = entries
             .iter()
             .filter(|(index, _, _)| {
@@ -5837,12 +6322,20 @@ impl<'a> RunState<'a> {
                 "brown_pepper" => v0 * added_count,
                 "blue_pepper" if empty_count >= v1 || survivor_empty_count >= v1 => v0,
                 "yellow_pepper" if empty_count == 0 => v0,
-                "green_pepper" if max_same >= v1 => v0,
-                "cyan_pepper" if max_same < v1 || survivor_max_same < v1 => v0,
-                "red_pepper" if all_different || survivor_all_different => v0,
-                "purple_pepper" if triple_adjacent => v0,
+                "green_pepper"
+                    if dealt_max_same >= v1 || post_max_same >= v1 || survivor_max_same >= v1 =>
+                {
+                    v0
+                }
+                "cyan_pepper"
+                    if dealt_max_same < v1 || post_max_same < v1 || survivor_max_same < v1 =>
+                {
+                    v0
+                }
+                "red_pepper" if any_all_different => v0,
+                "purple_pepper" if any_triple_adjacent => v0,
                 "mining_pick" => v0 * destroyed_minerlikes,
-                "lemon" => v0 * survivor_empty_count,
+                "lemon" => 0,
                 "chili_powder" => pepper_items,
                 "shattered_mirror" => {
                     let charge = self.item_saved.entry(item_id).or_insert(0);
@@ -5856,8 +6349,8 @@ impl<'a> RunState<'a> {
                 }
                 _ => 0,
             };
-            let gain = if is_pepper && self.fp_affects(17, name) {
-                (gain - self.fp_value(17, 0) as i32).max(0)
+            let gain = if is_pepper && name != "white_pepper" && self.fp_affects(17, name) {
+                gain - self.fp_value(17, 0) as i32
             } else {
                 gain
             };
@@ -5867,14 +6360,17 @@ impl<'a> RunState<'a> {
             extra_income += gain;
         }
         for (essence_name, triggered) in [
-            ("red_pepper_essence", all_different),
-            ("green_pepper_essence", max_same >= 3),
-            ("blue_pepper_essence", empty_count >= 3),
+            ("red_pepper_essence", any_all_different),
+            (
+                "green_pepper_essence",
+                dealt_max_same >= 3 || post_max_same >= 3 || survivor_max_same >= 3,
+            ),
+            ("blue_pepper_essence", empty_count >= 3 || survivor_empty_count >= 3),
             ("yellow_pepper_essence", empty_count == 0),
-            ("purple_pepper_essence", triple_adjacent),
+            ("purple_pepper_essence", any_triple_adjacent),
             (
                 "cyan_pepper_essence",
-                (max_same < 3 || survivor_max_same < 3) && !survivors.is_empty(),
+                dealt_max_same < 3 || post_max_same < 3 || survivor_max_same < 3,
             ),
         ] {
             if !triggered || !self.has_essence(essence_name) {
@@ -5889,6 +6385,7 @@ impl<'a> RunState<'a> {
                 self.try_destroy_essence(essence_id);
             }
         }
+        let mut lemon_essence_per_empty = 0i32;
         if let Some(lemon_essence) = self
             .data
             .essence_index
@@ -5899,9 +6396,50 @@ impl<'a> RunState<'a> {
             let def = &self.data.essences[lemon_essence];
             let threshold = def.values.first().copied().unwrap_or(4.0) as i32;
             let per_empty = def.values.get(1).copied().unwrap_or(4.0) as i32;
-            extra_income += survivor_empty_count * per_empty;
+            lemon_essence_per_empty = per_empty;
             if survivor_empty_count >= threshold.max(1) {
                 self.try_destroy_essence(lemon_essence);
+            }
+        }
+
+        // Godot batches shared-victim consumer payouts only when `c.giver.type == a.type`.
+        // When one consumer of the same original type turns into `"empty"` in the same spin
+        // while another survives, row-major `(y, x)` order determines which liveness group
+        // claims `victim`'s effect hash first and suppresses the opposite group.
+        if !consumer_payouts.is_empty() {
+            let mut groups: HashMap<(usize, u16), Vec<(usize, i32, bool)>> = HashMap::new();
+            for &(consumer, victim, gain, is_perm) in &consumer_payouts {
+                groups
+                    .entry((victim, self.deck[consumer].type_id))
+                    .or_default()
+                    .push((consumer, gain, is_perm));
+            }
+            let mut suppressed_feeds: HashSet<(usize, usize)> = HashSet::new();
+            for ((victim, _), items) in groups {
+                let has_gone = items.iter().any(|&(c, _, _)| exits[c].is_gone());
+                let has_alive = items.iter().any(|&(c, _, _)| !exits[c].is_gone());
+                if !(has_gone && has_alive) {
+                    continue;
+                }
+                let first_consumer = items
+                    .iter()
+                    .map(|&(c, _, _)| c)
+                    .min_by_key(|&c| self.board_slot_of(c).unwrap_or(usize::MAX))
+                    .unwrap();
+                let keep_gone = exits[first_consumer].is_gone();
+                for (consumer, gain, is_perm) in items {
+                    if exits[consumer].is_gone() != keep_gone {
+                        if is_perm {
+                            self.deck[consumer].bonus -= gain;
+                        } else {
+                            spin_bonus[consumer] -= gain;
+                        }
+                        suppressed_feeds.insert((consumer, victim));
+                    }
+                }
+            }
+            if !suppressed_feeds.is_empty() {
+                dynamic_feeds.retain(|&(source, target, _)| !suppressed_feeds.contains(&(source, target)));
             }
         }
 
@@ -5916,7 +6454,101 @@ impl<'a> RunState<'a> {
         for (source,gain) in feed_gains {spin_bonus[source]+=gain;}
         extra_income += self.tick_essences(&entries, destroyed_count, &spin_bonus);
         self.tick_trigger_essences(&entries);
-        self.apply_wildcard_values(&entries, &gone_mask, &mult, &mut spin_bonus);
+        // Second pass for `tax_evasion` / `tax_evasion_essence` / `FP 16` after
+        // symbol conditional effects (e.g. `crow`) turn a symbol negative.
+        self.resolve_negative_value_effects(
+            &entries,
+            &mult,
+            &mut spin_bonus,
+            &prev_form_income,
+            tax_relief,
+            tax_essence_bonus,
+            fp16_pen,
+            &mut tax_item_applied,
+            &mut tax_essence_used,
+            &mut fp16_applied,
+        );
+        let mut empty_slot_bonus = [0i32; BOARD_SLOTS];
+        let lemon_per_empty: i32 = self
+            .items_held
+            .iter()
+            .filter(|id| self.data.items[**id].name == "lemon")
+            .map(|id| self.data.items[*id].values.first().copied().unwrap_or(1.0) as i32)
+            .sum::<i32>()
+            + lemon_essence_per_empty;
+        if lemon_per_empty != 0 {
+            for slot in 0..BOARD_SLOTS {
+                let is_empty_after = match self.board.slots[slot] {
+                    None => true,
+                    Some(idx) => exits[idx].is_gone(),
+                };
+                if is_empty_after {
+                    empty_slot_bonus[slot] += lemon_per_empty;
+                }
+            }
+        }
+        for &(v_idx, vx, vy, gain, _, _) in &void_effects {
+            if gain == 0 {
+                continue;
+            }
+            for nslot in self.empty_neighbor_slots(vx, vy) {
+                empty_slot_bonus[nslot] += gain;
+            }
+            for other in self.neighbor_indexes(vx, vy, v_idx) {
+                if exits[other].is_gone() {
+                    if let Some(nslot) = self.board_slot_of(other) {
+                        empty_slot_bonus[nslot] += gain;
+                    }
+                }
+            }
+        }
+        if self.has_fine_print(26) {
+            let fp26_pen = self.fp_value(26, 0) as i32;
+            for slot in 0..BOARD_SLOTS {
+                if let Some(idx) = self.board.slots[slot] {
+                    if exits[idx].is_gone()
+                        && self.effective_symbol_rarity(self.deck[idx].type_id as usize)
+                            == "very_rare"
+                    {
+                        empty_slot_bonus[slot] -= fp26_pen;
+                    }
+                }
+            }
+        }
+        for slot in 0..BOARD_SLOTS {
+            if empty_slot_bonus[slot] < 0 {
+                if tax_relief > 0 {
+                    empty_slot_bonus[slot] += tax_relief;
+                }
+                if empty_slot_bonus[slot] < 0 && !tax_essence_used {
+                    if let Some(bonus) = tax_essence_bonus {
+                        empty_slot_bonus[slot] += bonus;
+                        tax_essence_used = true;
+                    }
+                }
+                if empty_slot_bonus[slot] < 0 && fp16_pen > 0 {
+                    empty_slot_bonus[slot] -= fp16_pen;
+                }
+            }
+            if empty_slot_bonus[slot] != 0 {
+                let empty_mult = uncond_slot_mult[slot] * self.spin_column_mult[slot % BOARD_COLS];
+                empty_slot_bonus[slot] = spawned_value(empty_slot_bonus[slot], empty_mult);
+                extra_income += empty_slot_bonus[slot];
+            }
+        }
+        if tax_essence_used {
+            if let Some(essence_id) = tax_essence {
+                self.try_destroy_essence(essence_id);
+            }
+        }
+        let (wildcard_deltas, shark_suit_slots) = self.apply_wildcard_values(
+            &entries,
+            &exits,
+            &mult,
+            &mut spin_bonus,
+            &prev_form_income,
+            &empty_slot_bonus,
+        );
 
         extra_income += self.pre_spin_income;
         self.pre_spin_income = 0;
@@ -5933,12 +6565,7 @@ impl<'a> RunState<'a> {
         // final value). Spawned symbols placed in empty slots can still buff
         // surviving ones, so their values are adjusted after placement.
         let mut slot_state: [Option<(i32, f64, i32)>; BOARD_SLOTS] = [None; BOARD_SLOTS];
-        let tax_essence = self
-            .data
-            .essence_index
-            .get("tax_evasion_essence")
-            .copied();
-        let mut tax_used = false;
+        let mut initial_fixed_coins = empty_slot_bonus;
         for (index, x, y) in entries.iter().copied() {
             // Godot counts every icon that is still displayed at the end of
             // the spin, including icons destroyed this spin (they are only
@@ -5948,54 +6575,24 @@ impl<'a> RunState<'a> {
             // Godot's `get_value("coin")` adds every `value_bonus` (dog,
             // bee, dice, omelette, fine prints) *before* the multipliers,
             // and skips all multipliers when the product is negative.
-            let (sum,multiplier)=self.spin_coin_components(index,x,&spin_bonus,&mult);
-            let product = sum as f64 * multiplier;
-            let mut value = if product < 0.0 {
-                sum
-            } else {
-                product.round() as i32
-            };
-            if value < 0 {
-                let relief: i32 = self
-                    .items_held
-                    .iter()
-                    .filter(|id| self.data.items[**id].name == "tax_evasion")
-                    .map(|id| {
-                        self.data.items[*id]
-                            .values
-                            .first()
-                            .copied()
-                            .unwrap_or(1.0) as i32
-                    })
-                    .sum();
-                value += relief;
-            }
-            if value < 0 && !tax_used {
-                if let Some(essence_id) =
-                    tax_essence.filter(|id| self.essences_held.contains(id))
-                {
-                    value += self.data.essences[essence_id]
-                        .values
-                        .first()
-                        .copied()
-                        .unwrap_or(25.0) as i32;
-                    tax_used = true;
-                }
-            }
+            let (sum, multiplier) = self.spin_coin_components(index, x, &spin_bonus, &mult);
+            let base_value = spawned_value(sum, multiplier);
+            let value = base_value + prev_form_income[index];
             income += value;
-            self.trace_payment(y * BOARD_COLS + x, type_id, "initial", sum, multiplier, value,
+            let slot = y * BOARD_COLS + x;
+            if exits[index].is_gone() {
+                initial_fixed_coins[slot] += value;
+            } else {
+                initial_fixed_coins[slot] += prev_form_income[index];
+            }
+            self.trace_payment(slot, type_id, "initial", sum, multiplier, value,
                 match exits[index] { SymbolExit::Present => "present", SymbolExit::Destroyed => "destroyed", SymbolExit::Removed => "removed" }, 0);
-            slot_state[y * BOARD_COLS + x] = Some((sum, multiplier, value));
+            slot_state[slot] = Some((sum, multiplier, base_value));
             if value != 0 {
-                symbol_income.push((y * BOARD_COLS + x, value));
+                symbol_income.push((slot, value));
             }
             if value > 0 {
                 self.deck[index].times_coins_given += 1;
-            }
-        }
-        if tax_used {
-            if let Some(essence_id) = tax_essence {
-                self.try_destroy_essence(essence_id);
             }
         }
 
@@ -6048,8 +6645,8 @@ impl<'a> RunState<'a> {
         let void_paid_before_spawn = self.data.essence_index.get("void_portal_essence")
             .map(|id| self.spin_essence_triggers.contains(id)).unwrap_or(false);
         let (post_removed, extra_added) =
-            self.apply_spawned_effects(&spawned_indices, &slot_state, &prior_one_time, &type_counts, destroyed_count,
-                &mut full_board_rewarded, &mut income);
+            self.apply_spawned_effects_with_mult(&spawned_indices, &slot_state, &prior_one_time, &type_counts, destroyed_count,
+                &uncond_slot_mult, &initial_fixed_coins, &wildcard_deltas, &shark_suit_slots, &mut full_board_rewarded, &mut income);
         let later_deaths = &self.destroyed_history[history_before_spawn..];
         let later_count = later_deaths.len() as i32;
         for &item_id in &self.items_held {
@@ -6092,6 +6689,9 @@ impl<'a> RunState<'a> {
         // Income-dependent item/essence payouts happen at `check_values`,
         // after spawned symbols have been added and counted.
         self.apply_item_income_conditions(&mut income);
+        let dud_income = std::mem::take(&mut self.periodic_dud_income);
+        income += dud_income;
+        self.last_extra_income += dud_income;
         self.spin_all_adjacent = false;
         self.spin_corner_adjacent = false;
         self.spin_effect_essences.clear();
@@ -6117,9 +6717,8 @@ impl<'a> RunState<'a> {
         *rewarded=true;
         for id in self.items_held.clone() {
             if self.data.items[id].name!="yellow_pepper" {continue;}
-            let mut gain=self.data.items[id].values[0] as i32;
-            if self.fp_affects(17,"yellow_pepper") {gain=(gain-self.fp_value(17,0) as i32).max(0);}
-            *income+=gain;
+            let gain = self.data.items[id].values[0] as i32;
+            *income += gain;
             self.last_extra_income+=gain;
             if gain!=0 {self.last_item_gains.push(("yellow_pepper".to_owned(),gain));}
             self.trace_extra("item","yellow_pepper",gain);
@@ -6181,11 +6780,8 @@ impl<'a> RunState<'a> {
             while cursor < component.len() {
                 let current = component[cursor]; cursor += 1;
                 let Some(slot) = self.board_slot_of(current) else { continue; };
-                for (other_slot,&other) in self.board.slots.iter().enumerate() {
-                    let Some(other) = other else { continue; };
-                    if (slot % BOARD_COLS).abs_diff(other_slot % BOARD_COLS) <= 1
-                        && (slot / BOARD_COLS).abs_diff(other_slot / BOARD_COLS) <= 1
-                        && self.deck[other].type_id == self.deck[index].type_id && seen.insert(other) {
+                for other in self.neighbor_indexes(slot % BOARD_COLS, slot / BOARD_COLS, current) {
+                    if self.deck[other].type_id == self.deck[index].type_id && seen.insert(other) {
                         component.push(other);
                     }
                 }
@@ -6202,6 +6798,8 @@ impl<'a> RunState<'a> {
         if (self.has_item("quigley_the_wolf") || self.quigley_active) && self.data.symbols[type_id].name == "dog" {
             if let Some(wolf) = self.data.symbol_id("wolf") {
                 self.deck[index].type_id = wolf as u16;
+                self.deck[index].bonus = 0;
+                self.deck[index].perm_mult = 1.0;
                 return wolf;
             }
         }
@@ -6213,7 +6811,7 @@ impl<'a> RunState<'a> {
     fn non_prev_value(&self, index: usize) -> i32 {
         let def = &self.data.symbols[self.deck[index].type_id as usize];
         let sum = def.base_value + self.deck[index].bonus + self.permanent_bonus_for(def);
-        (sum as f64 * self.permanent_mult_for(def)).round() as i32
+        (sum as f64 * self.deck[index].effective_multiplier() * self.permanent_mult_for(def)).round() as i32
     }
 
     /// A newly transformed chick/hen registers and resolves its own effects
@@ -6389,22 +6987,36 @@ impl<'a> RunState<'a> {
         survivor: &mut HashMap<usize,(usize,i32,f64,i32)>,
         gone: &HashSet<usize>, income: &mut i32,
     ) -> bool {
+        self.can_destroy_spawn_with_dove_growth(target, states, survivor, gone, income, true)
+    }
+
+    fn is_intrinsically_indestructible(&self, target: usize) -> bool {
         let def = &self.data.symbols[self.deck[target].type_id as usize];
-        if (def.name == "spirit" && self.has_item("undertaker"))
+        (def.name == "spirit" && self.has_item("undertaker"))
             || (def.name == "coin" && self.has_fine_print(20))
             || (def.name == "egg" && self.has_fine_print(21))
-            || (def.groups.iter().any(|g| g == "chest") && self.fp_affects(10,&def.name))
-            || (def.groups.iter().any(|g| g == "void") && self.fp_affects(36,&def.name))
-            || (def.groups.iter().any(|g| g == "capsule") && self.fp_affects(37,&def.name)) { return false; }
+            || (def.groups.iter().any(|g| g == "chest") && self.fp_affects(10, &def.name))
+            || (def.groups.iter().any(|g| g == "void") && self.fp_affects(36, &def.name))
+            || (def.groups.iter().any(|g| g == "capsule") && self.fp_affects(37, &def.name))
+    }
+
+    fn can_destroy_spawn_with_dove_growth(
+        &mut self, target: usize, states: &mut HashMap<usize,SpawnedValue>,
+        survivor: &mut HashMap<usize,(usize,i32,f64,i32)>,
+        gone: &HashSet<usize>, income: &mut i32, allow_dove_growth: bool,
+    ) -> bool {
+        if self.is_intrinsically_indestructible(target) { return false; }
         let Some(slot) = self.board_slot_of(target) else { return false; };
         let doves: Vec<usize> = self.neighbor_indexes(slot % BOARD_COLS,slot / BOARD_COLS,target).into_iter()
             .filter(|&n| self.data.symbols[self.deck[n].type_id as usize].name == "dove").collect();
         if doves.is_empty() { return true; }
-        for dove in doves {
-            if self.spin_dove_blocks.insert((dove,target)) {
-                let gain = self.data.symbols[self.deck[dove].type_id as usize].values[0] as i32;
-                self.deck[dove].bonus += gain;
-                Self::add_spawn_flat(states,survivor,gone,dove,states.contains_key(&dove),gain,income);
+        if allow_dove_growth {
+            for dove in doves {
+                if self.spin_dove_blocks.insert((dove,target)) {
+                    let gain = self.data.symbols[self.deck[dove].type_id as usize].values[0] as i32;
+                    self.deck[dove].bonus += gain;
+                    Self::add_spawn_flat(states,survivor,gone,dove,states.contains_key(&dove),gain,income);
+                }
             }
         }
         false
@@ -6464,7 +7076,33 @@ impl<'a> RunState<'a> {
             "dame" if target_has("gem") => factor = Some(v0),
             "king_midas" if target_name == "coin" => factor = Some(v0),
             "chef" if target_has("food") => factor = Some(v0),
-            "comedian" if target_has("funny") => factor = Some(v0),
+            "comedian" => {
+                let mut m = 1.0;
+                if target_has("funny") {
+                    m *= v0;
+                }
+                if target_has("darkhumor") {
+                    if let Some(&dh_id) = self.data.item_index.get("dark_humor") {
+                        let copies = self
+                            .items_held
+                            .iter()
+                            .filter(|held| **held == dh_id)
+                            .count() as i32;
+                        if copies > 0 {
+                            m *= self.data.items[dh_id]
+                                .values
+                                .get(1)
+                                .copied()
+                                .unwrap_or(3.0)
+                                .powi(copies);
+                        }
+                    }
+                }
+                if m > 1.0 {
+                    factor = Some(m);
+                }
+            }
+            "rain" if target_name == "flower" => factor = Some(v0),
             "billionaire" if target_name == "cheese" || target_name == "wine" => factor = Some(v0),
             "joker" if target_has("suit") => factor = Some(v0),
             "sun" if target_name == "flower" => factor = Some(v0),
@@ -6539,8 +7177,19 @@ impl<'a> RunState<'a> {
             && !matches!(source_name.as_str(),"archaeologist"|"pirate") { return; }
         // A removed victim still feeds registered growth, without converting
         // the removal into a destruction or invoking its destroy callback.
-        if destroy.is_some() && !remove_target && !was_removed
-            && !self.can_destroy_spawn(target,states,survivor,survivor_destroyed,income) { return; }
+        if destroy.is_some() && !remove_target && !was_removed {
+            if self.is_intrinsically_indestructible(target) {
+                return;
+            }
+            let target_ok =
+                self.can_destroy_spawn(target, states, survivor, survivor_destroyed, income);
+            let self_destroy = destroy.map(|(_, _, s)| s).unwrap_or(false);
+            let source_ok = !self_destroy
+                || self.can_destroy_spawn(source, states, survivor, survivor_destroyed, income);
+            if !target_ok || !source_ok {
+                return;
+            }
+        }
 
         if source_name == "light_bulb" && target_has("gem") {
             let threshold = source_values.get(1).copied().unwrap_or(5.0) as i32;
@@ -6555,7 +7204,8 @@ impl<'a> RunState<'a> {
                 self.deck[source].saved += 1;
                 self.deck[source].saved
             };
-            if saved >= threshold && self.can_destroy_spawn(source,states,survivor,survivor_destroyed,income) {
+            let allow_dove_growth = self.has_item("void_portal") || self.has_item("compost_heap");
+            if saved >= threshold && self.can_destroy_spawn_with_dove_growth(source,states,survivor,survivor_destroyed,income,allow_dove_growth) {
                 if source_is_spawned {
                     if let Some(state) = states.get_mut(&source) {
                         state.exit = SymbolExit::Destroyed;
@@ -6567,7 +7217,7 @@ impl<'a> RunState<'a> {
         }
 
         if let Some(factor) = factor {
-            let gain = self.grow_when_buffed(target);
+            let gain = self.grow_when_buffed_by(target, source_name == "buffing_powder");
             Self::add_spawn_flat(states,survivor,survivor_destroyed,target,target_is_spawned,gain,income);
             Self::multiply_spawn_target(
                 states,
@@ -6653,6 +7303,7 @@ impl<'a> RunState<'a> {
 
     /// Runs the post-spawn effect check for symbols added during the spin.
     /// Returns the deck indices that must be removed afterwards.
+    #[cfg(test)]
     fn apply_spawned_effects(
         &mut self,
         first_wave: &[usize],
@@ -6663,11 +7314,44 @@ impl<'a> RunState<'a> {
         full_board_rewarded: &mut bool,
         income: &mut i32,
     ) -> (Vec<usize>, i32) {
+        self.apply_spawned_effects_with_mult(
+            first_wave,
+            slot_state,
+            prior_one_time,
+            initial_counts,
+            initial_destroyed,
+            &[1.0; BOARD_SLOTS],
+            &[0; BOARD_SLOTS],
+            &[None; BOARD_SLOTS],
+            &[false; BOARD_SLOTS],
+            full_board_rewarded,
+            income,
+        )
+    }
+
+    fn apply_spawned_effects_with_mult(
+        &mut self,
+        first_wave: &[usize],
+        slot_state: &[Option<(i32, f64, i32)>; BOARD_SLOTS],
+        prior_one_time: &[u8;BOARD_SLOTS],
+        initial_counts: &HashMap<u16,i32>,
+        initial_destroyed: i32,
+        uncond_slot_mult: &[f64; BOARD_SLOTS],
+        initial_fixed_coins: &[i32; BOARD_SLOTS],
+        wildcard_deltas: &[Option<i32>; BOARD_SLOTS],
+        shark_suit_slots: &[bool; BOARD_SLOTS],
+        full_board_rewarded: &mut bool,
+        income: &mut i32,
+    ) -> (Vec<usize>, i32) {
         if first_wave.is_empty() {
             return (Vec::new(), 0);
         }
         let mut states: HashMap<usize, SpawnedValue> = HashMap::new();
         let mut diagnostic_slots = self.diagnostics_enabled.then(HashMap::<usize,usize>::new);
+        let mut newborn_slots: HashMap<usize, usize> = HashMap::new();
+        let mut slot_fixed_coins = *initial_fixed_coins;
+        let mut initial_positive: HashMap<usize, bool> = HashMap::new();
+        let mut shark_wildcarded: HashSet<usize> = HashSet::new();
         let mut survivor: HashMap<usize, (usize, i32, f64, i32)> = HashMap::new();
         let mut survivor_destroyed: HashSet<usize> = HashSet::new();
         let mut survivor_removed: HashSet<usize> = HashSet::new();
@@ -6685,16 +7369,38 @@ impl<'a> RunState<'a> {
         let mut extra_added = 0i32;
 
         for &index in first_wave {
-            if let Some(slots) = diagnostic_slots.as_mut() {
-                if let Some(slot) = self.board_slot_of(index) { slots.insert(index, slot); }
+            if let Some(slot) = self.board_slot_of(index) {
+                newborn_slots.insert(index, slot);
+                if let Some(slots) = diagnostic_slots.as_mut() {
+                    slots.insert(index, slot);
+                }
             }
-            let was_dog = self.data.symbols[self.deck[index].type_id as usize].name == "dog";
+            let dog_tid = self.deck[index].type_id as usize;
+            let was_dog = self.data.symbols[dog_tid].name == "dog";
+            let slot_opt = self.board_slot_of(index);
+            let dog_prev = if was_dog && (self.has_item("quigley_the_wolf") || self.quigley_active) {
+                Some(slot_opt.map_or(0, |slot| self.quigley_dog_prev_value(index, slot % BOARD_COLS, slot / BOARD_COLS)))
+            } else {
+                None
+            };
             let type_id = self.spawn_type_after_items(index);
-            if was_dog && self.data.symbols[type_id].name == "wolf" { conversion_bonus.insert(index,1); }
+            if was_dog && self.data.symbols[type_id].name == "wolf" {
+                if let Some(prev) = dog_prev {
+                    conversion_bonus.insert(index, prev);
+                }
+            }
             let def = &self.data.symbols[type_id];
-            let sum = def.base_value + self.deck[index].bonus + self.permanent_bonus_for(def);
-            let x = self.board_slot_of(index).map(|slot| slot % BOARD_COLS).unwrap_or(0);
-            let mult = self.permanent_mult_for(def) * self.spin_column_mult[x];
+            let base_perm = def.base_value + self.deck[index].bonus + self.permanent_bonus_for(def);
+            let sum = base_perm
+                - if self.has_fine_print(16) && base_perm < 0 {
+                    self.fp_value(16, 0) as i32
+                } else {
+                    0
+                };
+            let x = slot_opt.map(|slot| slot % BOARD_COLS).unwrap_or(0);
+            let mult = self.deck[index].effective_multiplier()
+                * self.permanent_mult_for(def)
+                * self.spin_column_mult[x];
             states.insert(
                 index,
                 SpawnedValue {
@@ -6708,7 +7414,7 @@ impl<'a> RunState<'a> {
             all_spawned.push(index);
         }
         for slot in 0..BOARD_SLOTS {
-            let Some((sum, mult, value)) = slot_state[slot] else {
+            let Some((mut sum, mult, mut value)) = slot_state[slot] else {
                 continue;
             };
             let Some(index) = self.board.slots[slot] else {
@@ -6716,6 +7422,16 @@ impl<'a> RunState<'a> {
             };
             if states.contains_key(&index) {
                 continue;
+            }
+            initial_positive.insert(index, value > 0);
+            if shark_suit_slots[slot] {
+                shark_wildcarded.insert(index);
+            }
+            if let Some(old_delta) = wildcard_deltas[slot] {
+                sum -= old_delta;
+                let raw_val = spawned_value(sum, mult);
+                *income += raw_val - value;
+                value = raw_val;
             }
             survivor.insert(index, (slot, sum, mult, value));
         }
@@ -6757,8 +7473,8 @@ impl<'a> RunState<'a> {
                     let additions_before = queued.len();
                     self.resolve_newborn_intrinsic(index,&mut states,&mut survivor,&mut survivor_destroyed,income,&mut queued);
                     for order in additions_before..queued.len() { natural_origins.insert(order,index); }
-                    if let Some(bonus) = conversion_bonus.remove(&index) {
-                        if let Some(state) = states.get_mut(&index) { state.sum += bonus; }
+                    if let Some(prev) = conversion_bonus.remove(&index) {
+                        *income += prev;
                     }
                     let def = &self.data.symbols[self.deck[index].type_id as usize];
                     rule_values.insert(index,(self.permanent_bonus_for(def),self.permanent_mult_for(def)));
@@ -6783,7 +7499,8 @@ impl<'a> RunState<'a> {
             if self.has_item("rusty_gear") {
                 let id = self.data.item_index["rusty_gear"];
                 let threshold = self.data.items[id].values[0] as usize;
-                let factor = self.item_multiplier("rusty_gear",1);
+                let v1 = self.data.items[id].values.get(1).copied().unwrap_or(2.0);
+                let factor = if v1 > 1.0 { v1 } else { 2.0 };
                 for index in self.rusty_gear_members(threshold) {
                     if gear_applied.insert(index) {
                         let is_spawned = states.contains_key(&index);
@@ -6798,6 +7515,16 @@ impl<'a> RunState<'a> {
                 let (x, y) = (slot % BOARD_COLS, slot / BOARD_COLS);
                 for source in self.neighbor_indexes(x, y, target) {
                     if edges.insert((source, target)) {
+                        let source_removed = states
+                            .get(&source)
+                            .map(|s| s.exit == SymbolExit::Removed)
+                            .unwrap_or_else(|| survivor_removed.contains(&source));
+                        if !source_removed
+                            && self.data.symbols[self.deck[source].type_id as usize].name == "card_shark"
+                            && self.has_group(self.deck[target].type_id as usize, "suit")
+                        {
+                            shark_wildcarded.insert(target);
+                        }
                         self.apply_spawn_edge(
                             source,
                             target,
@@ -6822,6 +7549,16 @@ impl<'a> RunState<'a> {
                 let (x, y) = (slot % BOARD_COLS, slot / BOARD_COLS);
                 for target in self.neighbor_indexes(x, y, source) {
                     if edges.insert((source, target)) {
+                        let source_removed = states
+                            .get(&source)
+                            .map(|s| s.exit == SymbolExit::Removed)
+                            .unwrap_or_else(|| survivor_removed.contains(&source));
+                        if !source_removed
+                            && self.data.symbols[self.deck[source].type_id as usize].name == "card_shark"
+                            && self.has_group(self.deck[target].type_id as usize, "suit")
+                        {
+                            shark_wildcarded.insert(target);
+                        }
                         self.apply_spawn_edge(
                             source,
                             target,
@@ -6870,7 +7607,17 @@ impl<'a> RunState<'a> {
                     .unwrap_or_else(|| survivor_removed.contains(&index));
                 if removed {
                     self.removed_history.push(type_id as u16);
-                    *income += self.removal_payout(type_id);
+                    let payout = self.removal_payout(type_id);
+                    let is_spawned = states.contains_key(&index);
+                    Self::add_spawn_flat(
+                        &mut states,
+                        &mut survivor,
+                        &survivor_destroyed,
+                        index,
+                        is_spawned,
+                        payout,
+                        income,
+                    );
                     if name == "oyster" {
                         if let Some(pearl) = self.data.symbol_id("pearl") { queued.push(pearl); }
                     }
@@ -6944,13 +7691,24 @@ impl<'a> RunState<'a> {
                     "billionaire" => death_payout += values.get(1).copied().unwrap_or(39.0) as i32,
                     "urn" => {
                         if let Some(spirit) = self.data.symbol_id("spirit") {
-                            queued.extend(std::iter::repeat(spirit).take(self.grave_robber_mult as usize));
+                            let fp11 = if self.fp_affects(11, "urn") {
+                                self.fp_value(11, 0) as i32
+                            } else {
+                                0
+                            };
+                            let count = (self.grave_robber_mult + fp11).max(0) as usize;
+                            queued.extend(std::iter::repeat(spirit).take(count));
                         }
                     }
                     "tomb" | "big_urn" => {
                         if let Some(spirit) = self.data.symbol_id("spirit") {
+                            let fp11 = if self.fp_affects(11, &name) {
+                                self.fp_value(11, 0) as i32
+                            } else {
+                                0
+                            };
                             let (index, values_at) = if name == "tomb" { (1, 4.0) } else { (0, 2.0) };
-                            let count = values.get(index).copied().unwrap_or(values_at) as i32 * self.grave_robber_mult;
+                            let count = values.get(index).copied().unwrap_or(values_at) as i32 * self.grave_robber_mult + fp11;
                             for _ in 0..count.max(0) {
                                 queued.push(spirit);
                             }
@@ -7006,6 +7764,17 @@ impl<'a> RunState<'a> {
                 let is_spawned = states.contains_key(&index);
                 Self::add_spawn_flat(&mut states,&mut survivor,&survivor_destroyed,index,is_spawned,death_payout,income);
                 if self.has_group(type_id,"box") {
+                    if self.fp_affects(9, &name) {
+                        Self::add_spawn_flat(
+                            &mut states,
+                            &mut survivor,
+                            &survivor_destroyed,
+                            index,
+                            is_spawned,
+                            -(self.fp_value(9, 0) as i32),
+                            income,
+                        );
+                    }
                     let mut factor = self.item_multiplier("looting_glove",0);
                     if self.has_spin_essence("looting_glove_essence") {
                         let id = self.data.essence_index["looting_glove_essence"];
@@ -7083,10 +7852,75 @@ impl<'a> RunState<'a> {
             let exit_map: HashMap<usize,SymbolExit> = dead.iter().map(|&index|
                 (index,if states.get(&index).map(|s| s.exit == SymbolExit::Removed)
                     .unwrap_or_else(|| survivor_removed.contains(&index)) { SymbolExit::Removed } else { SymbolExit::Destroyed })).collect();
+            let wave_lemon_essence = self
+                .data
+                .essence_index
+                .get("lemon_essence")
+                .copied()
+                .filter(|id| self.essences_held.contains(id));
+            let wave_lemon_per_empty: i32 = self
+                .items_held
+                .iter()
+                .filter(|id| self.data.items[**id].name == "lemon")
+                .map(|id| self.data.items[*id].values.first().copied().unwrap_or(1.0) as i32)
+                .sum::<i32>()
+                + wave_lemon_essence
+                    .map(|id| self.data.essences[id].values.get(1).copied().unwrap_or(4.0) as i32)
+                    .unwrap_or(0);
+            let wave_fp26 = if self.has_fine_print(26) {
+                self.fp_value(26, 0) as i32
+            } else {
+                0
+            };
+            let wave_fp16 = if self.has_fine_print(16) {
+                self.fp_value(16, 0) as i32
+            } else {
+                0
+            };
+            let wave_tax_relief: i32 = self
+                .items_held
+                .iter()
+                .filter(|id| self.data.items[**id].name == "tax_evasion")
+                .map(|id| self.data.items[*id].values.first().copied().unwrap_or(1.0) as i32)
+                .sum();
+            if wave_lemon_per_empty != 0 || wave_fp26 != 0 {
+                for &idx in &dead {
+                    if let Some(slot) = self.board_slot_of(idx) {
+                        let mut empty_bonus = wave_lemon_per_empty;
+                        if wave_fp26 != 0
+                            && self.effective_symbol_rarity(self.deck[idx].type_id as usize)
+                                == "very_rare"
+                        {
+                            empty_bonus -= wave_fp26;
+                        }
+                        if empty_bonus < 0 && wave_tax_relief > 0 {
+                            empty_bonus += wave_tax_relief;
+                        }
+                        if empty_bonus < 0 && wave_fp16 > 0 {
+                            empty_bonus -= wave_fp16;
+                        }
+                        if empty_bonus != 0 {
+                            let empty_mult =
+                                uncond_slot_mult[slot] * self.spin_column_mult[slot % BOARD_COLS];
+                            let empty_coins = spawned_value(empty_bonus, empty_mult);
+                            *income += empty_coins;
+                            slot_fixed_coins[slot] += empty_coins;
+                        }
+                    }
+                }
+            }
             let (birth_board,early_births) = self.plan_natural_births(&natural_origins,&exit_map,self.deck.len());
             if let Some(board) = birth_board { self.board = board; }
             self.pay_later_full_board(self.board.occupied()==BOARD_SLOTS,full_board_rewarded,income);
             self.clear_board_slots(&dead);
+            if !dead.is_empty() {
+                if let Some(le_id) = wave_lemon_essence {
+                    let threshold = self.data.essences[le_id].values.first().copied().unwrap_or(4.0) as i32;
+                    if (BOARD_SLOTS - self.board.occupied()) as i32 >= threshold.max(1) {
+                        self.try_destroy_essence(le_id);
+                    }
+                }
+            }
             let first_new_index=self.deck.len();
             let late_births:Vec<_>=(0..queued.len()).filter(|order|!early_births.contains(order))
                 .map(|order|first_new_index+order).collect();
@@ -7098,16 +7932,38 @@ impl<'a> RunState<'a> {
                 if let Some(&revivals) = queued_revivals.get(&order) { symbol.revivals = revivals; }
                 self.deck.push(symbol);
                 let index = self.deck.len() - 1;
-                if let Some(slots) = diagnostic_slots.as_mut() {
-                    if let Some(slot) = self.board_slot_of(index) { slots.insert(index, slot); }
+                if let Some(slot) = self.board_slot_of(index) {
+                    newborn_slots.insert(index, slot);
+                    if let Some(slots) = diagnostic_slots.as_mut() {
+                        slots.insert(index, slot);
+                    }
                 }
-                let was_dog = self.data.symbols[type_id].name == "dog";
+                let dog_tid = type_id;
+                let was_dog = self.data.symbols[dog_tid].name == "dog";
+                let slot_opt = self.board_slot_of(index);
+                let dog_prev = if was_dog && (self.has_item("quigley_the_wolf") || self.quigley_active) {
+                    Some(slot_opt.map_or(0, |slot| self.quigley_dog_prev_value(index, slot % BOARD_COLS, slot / BOARD_COLS)))
+                } else {
+                    None
+                };
                 let type_id = self.spawn_type_after_items(index);
-                if was_dog && self.data.symbols[type_id].name == "wolf" { conversion_bonus.insert(index,1); }
+                if was_dog && self.data.symbols[type_id].name == "wolf" {
+                    if let Some(prev) = dog_prev {
+                        conversion_bonus.insert(index, prev);
+                    }
+                }
                 let def = &self.data.symbols[type_id];
-                let sum = def.base_value + self.permanent_bonus_for(def);
-                let x = self.board_slot_of(index).map(|slot| slot % BOARD_COLS).unwrap_or(0);
-                let mult = self.permanent_mult_for(def) * self.spin_column_mult[x];
+                let base_perm = def.base_value + self.deck[index].bonus + self.permanent_bonus_for(def);
+                let sum = base_perm
+                    - if self.has_fine_print(16) && base_perm < 0 {
+                        self.fp_value(16, 0) as i32
+                    } else {
+                        0
+                    };
+                let x = slot_opt.map(|slot| slot % BOARD_COLS).unwrap_or(0);
+                let mult = self.deck[index].effective_multiplier()
+                    * self.permanent_mult_for(def)
+                    * self.spin_column_mult[x];
                 states.insert(
                     index,
                     SpawnedValue {
@@ -7132,7 +7988,7 @@ impl<'a> RunState<'a> {
         // A void symbol added during the spin also registers its empty-cell
         // effect in the next effect pass, so it pays for every adjacent empty
         // cell that is still empty at check_values time.
-        let spawned_voids: Vec<(usize, usize, i32)> = states
+        let spawned_voids: Vec<(usize, usize, usize, i32)> = states
             .iter()
             .filter_map(|(&index, state)| {
                 if !state.visible || state.exit.is_gone() {
@@ -7144,26 +8000,76 @@ impl<'a> RunState<'a> {
                 }
                 let slot = self.board_slot_of(index)?;
                 Some((
+                    slot,
                     slot % BOARD_COLS,
                     slot / BOARD_COLS,
                     def.values.first().copied().unwrap_or(1.0) as i32,
                 ))
             })
             .collect();
-        for &(x, y, gain) in &spawned_voids {
-            for dy in -1i32..=1 {
-                for dx in -1i32..=1 {
-                    if dx == 0 && dy == 0 {
+        for &(slot, x, y, gain) in &spawned_voids {
+            let void_coins = self.empty_neighbor_slots(x, y).len() as i32 * gain;
+            *income += void_coins;
+            slot_fixed_coins[slot] += void_coins;
+        }
+
+        // Godot evaluates wildcards (`Main.tscn:4565-4574`) right before `check_values()`,
+        // after all newborn symbols and post-spawn interactions have resolved.
+        let mut slot_wildcard_occ: [Option<usize>; BOARD_SLOTS] = [None; BOARD_SLOTS];
+        for slot in 0..BOARD_SLOTS {
+            let Some(occ) = self.board.slots[slot] else {
+                continue;
+            };
+            let alive = if let Some(st) = states.get(&occ) {
+                st.visible && !st.exit.is_gone()
+            } else {
+                !survivor_destroyed.contains(&occ) && !survivor_removed.contains(&occ)
+            };
+            if !alive {
+                continue;
+            }
+            let tid = self.deck[occ].type_id as usize;
+            let name = self.data.symbols[tid].name.as_str();
+            let is_wc = name == "wildcard"
+                || (name == "cat" && (self.has_item("copycat") || self.copycat_active))
+                || (self.has_group(tid, "suit") && shark_wildcarded.contains(&occ));
+            if is_wc {
+                slot_wildcard_occ[slot] = Some(occ);
+            }
+        }
+        if slot_wildcard_occ.iter().any(|occ| occ.is_some()) {
+            let mut total_slot_coins = slot_fixed_coins;
+            for (_, &(slot, sum, mult, _)) in &survivor {
+                total_slot_coins[slot] += spawned_value(sum, mult);
+            }
+            for (&idx, st) in &states {
+                if st.visible {
+                    if let Some(&slot) = newborn_slots.get(&idx) {
+                        total_slot_coins[slot] += spawned_value(st.sum, st.mult);
+                    }
+                }
+            }
+            for slot in 0..BOARD_SLOTS {
+                let Some(occ) = slot_wildcard_occ[slot] else {
+                    continue;
+                };
+                let (x, y) = (slot % BOARD_COLS, slot / BOARD_COLS);
+                let mut best = 0i32;
+                for nslot in self.adjacent_slots(x, y) {
+                    if slot_wildcard_occ[nslot].is_some() {
                         continue;
                     }
-                    let nx = x as i32 + dx;
-                    let ny = y as i32 + dy;
-                    if nx < 0 || ny < 0 || nx >= BOARD_COLS as i32 || ny >= BOARD_ROWS as i32 {
-                        continue;
-                    }
-                    if self.board.slots[ny as usize * BOARD_COLS + nx as usize].is_none() {
-                        *income += gain;
-                    }
+                    best = best.max(total_slot_coins[nslot]);
+                }
+                let base = self.data.symbols[self.deck[occ].type_id as usize].base_value;
+                let delta = best - base;
+                if let Some(st) = states.get_mut(&occ) {
+                    st.sum += delta;
+                } else if let Some((_, sum, mult, val)) = survivor.get_mut(&occ) {
+                    *sum += delta;
+                    let new_val = spawned_value(*sum, *mult);
+                    *income += new_val - *val;
+                    *val = new_val;
                 }
             }
         }
@@ -7184,12 +8090,15 @@ impl<'a> RunState<'a> {
                 }
             }
         }
-        // A survivor buffed from 0 to a positive value by a new neighbour also
-        // gets its per-spin counter bumped once.
-        for (index, (_, sum, mult, value)) in &survivor {
+        // A survivor buffed from 0 to a positive value by a new neighbour (or
+        // changed by post-spawn wildcard evaluation) updates `times_coins_given`.
+        for (index, (_, sum, mult, _)) in &survivor {
             let final_value = spawned_value(*sum, *mult);
-            if final_value > 0 && *value <= 0 {
+            let was_pos = initial_positive.get(index).copied().unwrap_or(false);
+            if final_value > 0 && !was_pos {
                 self.deck[*index].times_coins_given += 1;
+            } else if final_value <= 0 && was_pos {
+                self.deck[*index].times_coins_given = self.deck[*index].times_coins_given.saturating_sub(1);
             }
         }
         if self.diagnostics_enabled {
@@ -7218,11 +8127,9 @@ impl<'a> RunState<'a> {
     /// Godot evaluates these in `check_values`, after all effects and spawned
     /// symbols are resolved.
     fn apply_item_income_conditions(&mut self, income: &mut i32) {
-        // Godot accumulates `total_value` from the icons and the ordinary
-        // items first, then gates black_cat / swear_jar / white_pepper on
-        // that one snapshot.  Those special items must not see each other's
-        // payouts (or their own) through a mutating running total.
-        let total_value = *income;
+        // Phase 1: items and essences that feed into Godot's `total_value` before
+        // deferred special items (`black_cat`, `swear_jar`, `white_pepper`,
+        // `white_pepper_essence`, `swear_jar_essence`) inspect that snapshot.
         // Lucky seven pays once per group of `values[0]` held copies, during
         // check_values (not when the copy is picked up).
         if let Some(seven) = self.data.item_index.get("lucky_seven").copied() {
@@ -7252,12 +8159,12 @@ impl<'a> RunState<'a> {
                 self.items_held = kept;
             }
         }
+        let mut piggy_bank_done = false;
         for item_id in self.items_held.clone() {
             let item = &self.data.items[item_id];
             let name = item.name.clone();
             let v0 = item.values.first().copied().unwrap_or(0.0) as i32;
             let v1 = item.values.get(1).copied().unwrap_or(0.0) as i32;
-            let v2 = item.values.get(2).copied().unwrap_or(0.0) as i32;
             if v1 <= 0 {
                 continue;
             }
@@ -7265,8 +8172,6 @@ impl<'a> RunState<'a> {
             match name.as_str() {
                 "bowling_ball_essence" | "horseshoe_essence" | "pool_ball_essence"
                 | "four_leaf_clover_essence" => {
-                    // These essences pay their value every spin and self
-                    // destroy after `values[0]` spins.
                     *income += v1;
                     let saved = self.item_saved.entry(item_id).or_insert(0);
                     *saved += 1;
@@ -7297,23 +8202,15 @@ impl<'a> RunState<'a> {
                 "void_portal" => {
                     *income += (self.destroyed_history.len() as i32 / v1.max(1)) * v0;
                 }
-                "white_pepper" | "black_cat" => {
-                    if total_value % v1 == 0 {
-                        *income += v0;
-                    }
-                }
                 "piggy_bank" => {
-                    *income -= v0 + self.fp_value(16, 0) as i32;
-                    *self.item_saved.entry(item_id).or_insert(0) += v0;
-                }
-                "swear_jar" => {
-                    // The jar only swallows a coin when the spin earned little.
-                    if v2 <= 0 || total_value < v2 {
-                        *income -= v0 + self.fp_value(16, 0) as i32;
+                    // In `no_item_multi_diffs`: multiple copies still save/cost only 1 coin per spin.
+                    if !piggy_bank_done {
+                        piggy_bank_done = true;
+                        *income -= v0;
                         *self.item_saved.entry(item_id).or_insert(0) += v0;
                     }
                 }
-                _ => {}
+                _ => continue,
             }
             self.trace_extra("item", &name, *income - diagnostic_income_before);
         }
@@ -7324,6 +8221,7 @@ impl<'a> RunState<'a> {
             .copied()
             .filter(|id| self.essences_held.contains(id))
         {
+            let copies = self.essence_count("ancient_lizard_blade_essence").max(1);
             let values = &self.data.essences[lizard].values;
             let v0 = values.first().copied().unwrap_or(40.0) as i32;
             let v1 = values.get(1).copied().unwrap_or(8.0) as i32;
@@ -7339,7 +8237,52 @@ impl<'a> RunState<'a> {
                 .values()
                 .filter(|count| **count >= need.max(1))
                 .count() as i32;
-            *income += (v0 - non_uniques * v1).max(floor);
+            let gain = (v0 - non_uniques * v1).max(floor) * copies;
+            *income += gain;
+            self.trace_extra("essence", "ancient_lizard_blade_essence", gain);
+            self.try_destroy_essence(lizard);
+        }
+
+        // Snapshot `total_value` after Phase 1 ordinary items/essences.
+        let total_value = *income;
+
+        // Phase 2: deferred items and essences that inspect `total_value`.
+        for item_id in self.items_held.clone() {
+            let item = &self.data.items[item_id];
+            let name = item.name.clone();
+            let v0 = item.values.first().copied().unwrap_or(0.0) as i32;
+            let v1 = item.values.get(1).copied().unwrap_or(0.0) as i32;
+            let v2 = item.values.get(2).copied().unwrap_or(0.0) as i32;
+            if v1 <= 0 {
+                continue;
+            }
+            let diagnostic_income_before = *income;
+            match name.as_str() {
+                "black_cat" => {
+                    if total_value % v1 == 0 {
+                        *income += v0;
+                    }
+                }
+                "white_pepper" => {
+                    if total_value % v1 == 0 {
+                        let penalty = if self.fp_affects(17, "white_pepper") {
+                            self.fp_value(17, 0) as i32
+                        } else {
+                            0
+                        };
+                        *income += v0 - penalty;
+                    }
+                }
+                "swear_jar" => {
+                    // The jar only swallows a coin when the spin earned little.
+                    if v2 <= 0 || total_value < v2 {
+                        *income -= v0;
+                        *self.item_saved.entry(item_id).or_insert(0) += v0;
+                    }
+                }
+                _ => continue,
+            }
+            self.trace_extra("item", &name, *income - diagnostic_income_before);
         }
         if let Some(white_pepper) = self
             .data
@@ -7348,6 +8291,7 @@ impl<'a> RunState<'a> {
             .copied()
             .filter(|id| self.essences_held.contains(id))
         {
+            let copies = self.essence_count("white_pepper_essence").max(1);
             let (bonus, step) = {
                 let def = &self.data.essences[white_pepper];
                 (
@@ -7356,7 +8300,9 @@ impl<'a> RunState<'a> {
                 )
             };
             if step > 0 && total_value % step == 0 {
-                *income += bonus;
+                let gain = bonus * copies;
+                *income += gain;
+                self.trace_extra("essence", "white_pepper_essence", gain);
                 self.try_destroy_essence(white_pepper);
             }
         }
@@ -7367,6 +8313,7 @@ impl<'a> RunState<'a> {
             .copied()
             .filter(|id| self.essences_held.contains(id))
         {
+            let copies = self.essence_count("swear_jar_essence").max(1);
             let (limit, payout) = {
                 let values = &self.data.essences[swear_jar].values;
                 (
@@ -7374,8 +8321,10 @@ impl<'a> RunState<'a> {
                     values.get(1).copied().unwrap_or(50.0) as i32,
                 )
             };
-            if *income <= limit {
-                *income += payout;
+            if total_value <= limit {
+                let gain = payout * copies;
+                *income += gain;
+                self.trace_extra("essence", "swear_jar_essence", gain);
                 self.try_destroy_essence(swear_jar);
             }
         }
@@ -7527,38 +8476,38 @@ impl<'a> RunState<'a> {
                 }
                 self.try_destroy_essence(id);
             }
-        }
-        for (name, group) in [
-            ("lunchbox_essence", "food"),
-            ("adoption_papers_essence", "animal"),
-        ] {
-            if !self.has_group(type_id, group) {
-                continue;
-            }
-            let Some(essence_id) = self
-                .data
-                .essence_index
-                .get(name)
-                .copied()
-                .filter(|id| self.essences_held.contains(id))
-            else {
-                continue;
-            };
-            let threshold = self.data.essences[essence_id]
-                .values
-                .first()
-                .copied()
-                .unwrap_or(7.0) as i32;
-            let payout = self.data.essences[essence_id]
-                .values
-                .get(1)
-                .copied()
-                .unwrap_or(0.0) as i32;
-            let count = self.essence_saved.entry(essence_id).or_insert(0);
-            *count += 1;
-            if *count >= threshold.max(1) {
-                self.try_destroy_essence(essence_id);
-                coins += payout;
+            for (name, group) in [
+                ("lunchbox_essence", "food"),
+                ("adoption_papers_essence", "animal"),
+            ] {
+                if !self.has_group(type_id, group) {
+                    continue;
+                }
+                let Some(essence_id) = self
+                    .data
+                    .essence_index
+                    .get(name)
+                    .copied()
+                    .filter(|id| self.essences_held.contains(id))
+                else {
+                    continue;
+                };
+                let threshold = self.data.essences[essence_id]
+                    .values
+                    .first()
+                    .copied()
+                    .unwrap_or(7.0) as i32;
+                let payout = self.data.essences[essence_id]
+                    .values
+                    .get(1)
+                    .copied()
+                    .unwrap_or(0.0) as i32;
+                let count = self.essence_saved.entry(essence_id).or_insert(0);
+                *count += 1;
+                if *count >= threshold.max(1) {
+                    self.try_destroy_essence(essence_id);
+                    coins += payout;
+                }
             }
         }
         coins
@@ -8232,7 +9181,12 @@ impl<'a> RunState<'a> {
         }
         self.coins += 1;
         if self.boss_fight {
+            self.apply_boss_damage(1.min(self.boss_hp));
             self.boss_hp = (self.boss_hp - 1).max(0);
+            if self.boss_hp == 0 {
+                self.won = true;
+                self.phase = Phase::Done;
+            }
         }
     }
 
@@ -8353,6 +9307,7 @@ impl<'a> RunState<'a> {
         self.board.remove_deck_indices(&[deck_index]);
         self.deck.remove(deck_index);
         if self.data.symbols[id as usize].name == "oyster" { self.add_symbols("pearl",1); }
+        self.refresh_symbol_pools();
         if self.phase == Phase::Ready { self.activate_pending_fine_prints(); }
     }
 }
@@ -8720,6 +9675,7 @@ mod tests {
             .essences_held
             .push(data.essence_index["ancient_lizard_blade_essence"]);
         assert_eq!(state.resolve_spin_effects(), 28);
+        assert!(!state.has_essence("ancient_lizard_blade_essence"));
     }
 
     #[test]
@@ -10256,7 +11212,7 @@ mod tests {
     }
 
     #[test]
-    fn wildcard_values_propagate_through_a_chain() {
+    fn wildcard_values_do_not_propagate_through_chain() {
         let data = data();
         let mut state = RunState::new(&data, 107);
         let diamond = data.symbol_id("diamond").expect("diamond");
@@ -10268,9 +11224,8 @@ mod tests {
         state.board.slots[0] = Some(0);
         state.board.slots[1] = Some(1);
         state.board.slots[7] = Some(2);
-        // The lone diamond is worth 5 (its own symbol is not counted); both
-        // wildcards copy it even though only the first one touches it.
-        assert_eq!(state.resolve_spin_effects(), 15);
+        // Only direct non-wildcard neighbours are copied (`not adj_icon.wildcarded`).
+        assert_eq!(state.resolve_spin_effects(), 10);
     }
 
     #[test]
@@ -10793,17 +11748,14 @@ mod tests {
         let data = data();
         let mut state = RunState::new(&data, 26);
         let egg = data.symbol_id("egg").expect("egg");
-        let chick = data.symbol_id("chick").expect("chick");
         state.deck.clear();
-        for _ in 0..10 {
+        for _ in 0..20 {
             state.deck.push(Symbol::new(egg, data.symbols[egg].base_value));
-        }
-        for _ in 0..10 {
-            state.deck.push(Symbol::new(chick, data.symbols[chick].base_value));
         }
         for slot in 0..20 {
             state.board.slots[slot] = Some(slot);
         }
+        state.items_held.push(data.item_index["chicken_coop"]);
         state
             .essences_held
             .push(data.essence_index["chicken_coop_essence"]);
@@ -10811,6 +11763,9 @@ mod tests {
             state.resolve_spin_effects();
             if !state.has_essence("chicken_coop_essence") {
                 break;
+            }
+            for sym in &mut state.deck {
+                sym.type_id = egg as u16;
             }
         }
         assert!(!state.has_essence("chicken_coop_essence"));
@@ -11004,10 +11959,11 @@ mod tests {
             .push(data.essence_index["rusty_gear_essence"]);
         let income = state.resolve_spin_effects();
         assert!(!state.has_essence("rusty_gear_essence"));
-        assert_eq!(
-            state.permanent_name_mult.get("coin").copied(),
-            Some(1.5)
-        );
+        assert_eq!(state.permanent_name_mult.get("coin"), None);
+        assert!(state
+            .deck
+            .iter()
+            .all(|sym| (sym.effective_multiplier() - 1.5).abs() < 1e-9));
         assert_eq!(income, 6);
     }
 
@@ -11223,5 +12179,782 @@ mod tests {
             .copied()
             .unwrap_or(1.0)
             <= 1.0);
+    }
+
+    #[test]
+    fn periodic_dud_does_not_trigger_non_spin_essences_and_credits_brown_pepper() {
+        let data = data();
+        let mut state = RunState::new(&data, 100);
+        let mirror = data.essence_index["shattered_mirror_essence"];
+        let bp = data.item_index["brown_pepper"];
+        state.essences_held.push(mirror);
+        state.essence_saved.insert(mirror, 6);
+        state.items_held.push(bp);
+        state.total_spins = 15;
+        state.spins_left = 5;
+        let coins_before = state.coins;
+        state.diagnostics_enabled = true;
+        let step = state.spin();
+        // Periodic dud must not pop shattered_mirror_essence (77 coins outside spin).
+        assert!(state.has_essence("shattered_mirror_essence"));
+        assert_eq!(state.essence_saved.get(&mirror).copied().unwrap_or(0), 6);
+        // Brown pepper payout flows into the spin income and coins match income - 1.
+        assert!(step.income > 0);
+        assert_eq!(state.coins, coins_before - 1 + step.income);
+        assert_eq!(
+            state.last_spin_diagnostics.as_ref().expect("diag").income,
+            step.income
+        );
+    }
+
+    #[test]
+    fn mid_spin_food_spawn_does_not_advance_lunchbox_essence() {
+        let data = data();
+        let mut state = RunState::new(&data, 101);
+        let cow = data.symbol_id("cow").expect("cow");
+        let lunchbox = data.essence_index["lunchbox_essence"];
+        state.deck.clear();
+        for _ in 0..5 {
+            state.deck.push(Symbol::new(cow, data.symbols[cow].base_value));
+        }
+        state.essences_held.push(lunchbox);
+        state.essence_saved.insert(lunchbox, 6);
+        state.board.slots[0] = Some(0);
+        state.board.initialized = true;
+        state.resolve_spin_effects();
+        // Mid-spin milk spawn must not pop lunchbox_essence.
+        assert!(state.has_essence("lunchbox_essence"));
+        assert_eq!(state.essence_saved.get(&lunchbox).copied().unwrap_or(0), 6);
+    }
+
+    #[test]
+    fn tax_evasion_essence_applies_before_wildcard() {
+        let data = data();
+        let mut state = RunState::new(&data, 102);
+        let robin = data.symbol_id("robin_hood").expect("robin_hood");
+        let wild = data.symbol_id("wildcard").expect("wildcard");
+        state.deck.clear();
+        state.deck.push(Symbol::new(robin, data.symbols[robin].base_value));
+        state.deck.push(Symbol::new(wild, data.symbols[wild].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.essences_held.push(data.essence_index["tax_evasion_essence"]);
+        let income = state.resolve_spin_effects();
+        // robin_hood (-4 + 25 = 21) + wildcard (copies 21) = 42
+        assert_eq!(income, 42);
+        assert!(!state.has_essence("tax_evasion_essence"));
+    }
+
+    #[test]
+    fn dove_protects_key_and_chest_pair_from_destruction() {
+        let data = data();
+        let mut state = RunState::new(&data, 103);
+        let dove = data.symbol_id("dove").expect("dove");
+        let key = data.symbol_id("key").expect("key");
+        let chest = data.symbol_id("treasure_chest").expect("treasure_chest");
+        // Case 1: dove adjacent to both key and chest -> protects both, gains +2.
+        state.deck.clear();
+        state.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        state.deck.push(Symbol::new(key, data.symbols[key].base_value));
+        state.deck.push(Symbol::new(chest, data.symbols[chest].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.board.slots[5] = Some(2);
+        state.resolve_spin_effects();
+        assert_eq!(state.deck.len(), 3);
+        assert_eq!(state.deck[0].bonus, 2);
+
+        // Case 2: dove adjacent ONLY to key -> protects key and chest, gains +1.
+        let mut state2 = RunState::new(&data, 104);
+        state2.deck.clear();
+        state2.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        state2.deck.push(Symbol::new(key, data.symbols[key].base_value));
+        state2.deck.push(Symbol::new(chest, data.symbols[chest].base_value));
+        state2.board.slots[0] = Some(0);
+        state2.board.slots[1] = Some(1);
+        state2.board.slots[2] = Some(2);
+        state2.resolve_spin_effects();
+        assert_eq!(state2.deck.len(), 3);
+        assert_eq!(state2.deck[0].bonus, 1);
+    }
+
+    #[test]
+    fn lemon_empty_slot_bonus_is_copied_by_wildcard() {
+        let data = data();
+        let mut state = RunState::new(&data, 105);
+        let key = data.symbol_id("key").expect("key");
+        let safe = data.symbol_id("safe").expect("safe");
+        let wild = data.symbol_id("wildcard").expect("wildcard");
+        state.deck.clear();
+        state.deck.push(Symbol::new(key, data.symbols[key].base_value));
+        state.deck.push(Symbol::new(safe, data.symbols[safe].base_value));
+        state.deck.push(Symbol::new(wild, data.symbols[wild].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.board.slots[2] = Some(2);
+        state.items_held.push(data.item_index["lemon"]);
+        let income = state.resolve_spin_effects();
+        // lemon pays 19 empty slots (19) + key (1) + safe (31) + wildcard copying safe (31 + 1 = 32) = 83
+        assert_eq!(income, 83);
+    }
+
+    #[test]
+    fn rusty_gear_does_not_apply_to_mid_spin_coal_to_diamond() {
+        let data = data();
+        let mut state = RunState::new(&data, 106);
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let coal = data.symbol_id("coal").expect("coal");
+        state.deck.clear();
+        for _ in 0..3 {
+            state.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        }
+        state.deck.push(Symbol::new(coal, data.symbols[coal].base_value));
+        state.deck[3].times_displayed = 20;
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.board.slots[2] = Some(2);
+        state.board.slots[5] = Some(3);
+        state.items_held.push(data.item_index["rusty_gear"]);
+        let income = state.resolve_spin_effects();
+        // 3 existing diamonds get rusty_gear (2x) + eachother(+3): 3 * (8 * 2) = 48.
+        // Mid-spin transformed coal->diamond does NOT get rusty_gear: 8 * 1 = 8. Total = 56.
+        assert_eq!(income, 56);
+    }
+
+    #[test]
+    fn quigley_dog_to_wolf_preserves_comedian_multiplier() {
+        let data = data();
+        let mut state = RunState::new(&data, 107);
+        let dog = data.symbol_id("dog").expect("dog");
+        let comedian = data.symbol_id("comedian").expect("comedian");
+        let toddler = data.symbol_id("toddler").expect("toddler");
+        state.deck.clear();
+        state.deck.push(Symbol::new(dog, data.symbols[dog].base_value));
+        state.deck.push(Symbol::new(comedian, data.symbols[comedian].base_value));
+        state.deck.push(Symbol::new(toddler, data.symbols[toddler].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.board.slots[5] = Some(2);
+        state.items_held.push(data.item_index["quigley_the_wolf"]);
+        let income = state.resolve_spin_effects();
+        // dog->wolf: dog (1 + 2) * 3 (comedian) = 9 prev + 3 wolf = 12; comedian = 3; toddler = 1 * 3 = 3. Total = 18.
+        assert_eq!(income, 18);
+    }
+
+    #[test]
+    fn periodic_dud_brown_pepper_does_not_block_white_pepper() {
+        let data = data();
+        let mut state = RunState::new(&data, 108);
+        let cat = data.symbol_id("cat").expect("cat");
+        let flower = data.symbol_id("flower").expect("flower");
+        state.deck.clear();
+        state.deck.push(Symbol::new(cat, data.symbols[cat].base_value));
+        state.deck.push(Symbol::new(flower, data.symbols[flower].base_value));
+        state.deck.push(Symbol::new(cat, data.symbols[cat].base_value));
+        state.items_held.push(data.item_index["brown_pepper"]);
+        state.items_held.push(data.item_index["white_pepper"]);
+        state.total_spins = 30;
+        state.spins_left = 5;
+        state.rng.begin_spin(31);
+        state.add_dud_if_due();
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.board.slots[2] = Some(2);
+        state.board.slots[3] = Some(3);
+        let income = state.resolve_spin_effects();
+        // Symbols pay 1 + 1 + 1 + 0 = 3 (multiple of 3), so white_pepper pays +3, plus periodic dud brown_pepper +1 = 7.
+        assert_eq!(income, 7);
+    }
+
+    #[test]
+    fn dove_growth_on_chemical_seven_and_spirit_follows_destroyed_cond_effects() {
+        let data = data();
+        // 1. dove + chemical_seven alone -> dove bonus stays 0
+        let mut s1 = RunState::new(&data, 109);
+        let dove = data.symbol_id("dove").expect("dove");
+        let c7 = data.symbol_id("chemical_seven").expect("chemical_seven");
+        s1.deck.clear();
+        s1.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        s1.deck.push(Symbol::new(c7, data.symbols[c7].base_value));
+        s1.board.slots[0] = Some(0);
+        s1.board.slots[1] = Some(1);
+        s1.resolve_spin_effects();
+        assert_eq!(s1.deck.len(), 2);
+        assert_eq!(s1.deck[0].bonus, 0);
+
+        // 2. dove + spirit (at 3rd coin) + adjacent hooligan -> hooligan puts `destroyed == true` first -> dove bonus +1
+        let mut s2 = RunState::new(&data, 110);
+        let spirit = data.symbol_id("spirit").expect("spirit");
+        let hooligan = data.symbol_id("hooligan").expect("hooligan");
+        s2.deck.clear();
+        s2.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        s2.deck.push(Symbol::new(spirit, data.symbols[spirit].base_value));
+        s2.deck.push(Symbol::new(hooligan, data.symbols[hooligan].base_value));
+        s2.deck[1].times_coins_given = 3;
+        s2.board.slots[0] = Some(0);
+        s2.board.slots[1] = Some(1);
+        s2.board.slots[2] = Some(2);
+        s2.resolve_spin_effects();
+        assert_eq!(s2.deck[0].bonus, 1);
+
+        // 2b. dove + spirit (at 3rd coin) + adjacent magic_key -> magic_key checks `chest` group first -> dove bonus stays 0
+        let mut s2b = RunState::new(&data, 110);
+        let magic_key = data.symbol_id("magic_key").expect("magic_key");
+        s2b.deck.clear();
+        s2b.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        s2b.deck.push(Symbol::new(spirit, data.symbols[spirit].base_value));
+        s2b.deck.push(Symbol::new(magic_key, data.symbols[magic_key].base_value));
+        s2b.deck[1].times_coins_given = 3;
+        s2b.board.slots[0] = Some(0);
+        s2b.board.slots[1] = Some(1);
+        s2b.board.slots[2] = Some(2);
+        s2b.resolve_spin_effects();
+        assert_eq!(s2b.deck[0].bonus, 0);
+
+        // 3. dove + bubble (at 2nd coin) + void_portal -> void_portal matches any symbol -> dove bonus +1
+        let mut s3 = RunState::new(&data, 111);
+        let bubble = data.symbol_id("bubble").expect("bubble");
+        s3.deck.clear();
+        s3.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        s3.deck.push(Symbol::new(bubble, data.symbols[bubble].base_value));
+        s3.deck[1].times_coins_given = 2;
+        s3.board.slots[0] = Some(0);
+        s3.board.slots[1] = Some(1);
+        s3.items_held.push(data.item_index["void_portal"]);
+        s3.resolve_spin_effects();
+        assert_eq!(s3.deck[0].bonus, 1);
+
+        // 4. dove + bubble (at 2nd coin) + unrelated frying_pan (only eggs) -> dove bonus stays 0
+        let mut s4 = RunState::new(&data, 112);
+        s4.deck.clear();
+        s4.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        s4.deck.push(Symbol::new(bubble, data.symbols[bubble].base_value));
+        s4.deck[1].times_coins_given = 2;
+        s4.board.slots[0] = Some(0);
+        s4.board.slots[1] = Some(1);
+        s4.items_held.push(data.item_index["frying_pan"]);
+        s4.resolve_spin_effects();
+        assert_eq!(s4.deck[0].bonus, 0);
+    }
+
+    #[test]
+    fn wildcard_respects_fp22_and_corner_adjacency() {
+        let data = data();
+        let wildcard = data.symbol_id("wildcard").expect("wildcard");
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let coin = data.symbol_id("coin").expect("coin");
+
+        // With FP 22, vertical neighbor below wildcard is NOT adjacent.
+        let mut s1 = RunState::new(&data, 113);
+        s1.fine_prints.push(22);
+        s1.deck.clear();
+        s1.deck.push(Symbol::new(wildcard, data.symbols[wildcard].base_value));
+        s1.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        s1.deck.push(Symbol::new(coin, data.symbols[coin].base_value));
+        s1.board.slots[0] = Some(0); // (0, 0)
+        s1.board.slots[5] = Some(1); // (0, 1) vertically below -> blocked by FP 22
+        s1.board.slots[1] = Some(2); // (1, 0) horizontally adjacent -> value 1
+        assert_eq!(s1.resolve_spin_effects(), 1 + 5 + 1);
+
+        // With protractor_essence active (`spin_corner_adjacent`), a corner wildcard sees all board slots.
+        let mut s2 = RunState::new(&data, 114);
+        s2.essences_held.push(data.essence_index["protractor_essence"]);
+        s2.deck.clear();
+        s2.deck.push(Symbol::new(wildcard, data.symbols[wildcard].base_value));
+        s2.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        s2.board.slots[0] = Some(0); // corner (0, 0)
+        s2.board.slots[14] = Some(1); // (4, 2) far away, seen via corner_adjacent
+        assert_eq!(s2.resolve_spin_effects(), 5 + 5);
+    }
+
+    #[test]
+    fn wildcard_sees_lemon_essence_empty_slot_bonus() {
+        let data = data();
+        let mut state = RunState::new(&data, 115);
+        let wildcard = data.symbol_id("wildcard").expect("wildcard");
+        let coin = data.symbol_id("coin").expect("coin");
+        state.deck.clear();
+        state.deck.push(Symbol::new(wildcard, data.symbols[wildcard].base_value));
+        state.deck.push(Symbol::new(coin, data.symbols[coin].base_value));
+        state.essences_held.push(data.essence_index["lemon_essence"]);
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        // 18 empty slots * 4 = 72 from lemon_essence; wildcard copies max adjacent slot (empty = 4).
+        assert_eq!(state.resolve_spin_effects(), 72 + 4 + 1);
+    }
+
+    #[test]
+    fn robin_hood_and_crow_tax_evasion_and_fp16_timing() {
+        let data = data();
+        // Robin Hood (-4 initial) triggers tax_evasion_essence BEFORE its +25 payout -> 46.
+        let mut s1 = RunState::new(&data, 116);
+        let robin = data.symbol_id("robin_hood").expect("robin_hood");
+        s1.deck.clear();
+        s1.deck.push(Symbol::new(robin, data.symbols[robin].base_value));
+        s1.deck[0].times_displayed = 4; // instant trigger on 4th display
+        s1.essences_held.push(data.essence_index["tax_evasion_essence"]);
+        s1.board.slots[0] = Some(0);
+        assert_eq!(s1.resolve_spin_effects(), 46);
+        assert!(!s1.has_essence("tax_evasion_essence"));
+
+        // Crow starts at +2, drops to -1 on 4th display, then FP 16 reduces it to -2.
+        let mut s2 = RunState::new(&data, 117);
+        s2.fine_prints.push(16);
+        let crow = data.symbol_id("crow").expect("crow");
+        s2.deck.clear();
+        s2.deck.push(Symbol::new(crow, data.symbols[crow].base_value));
+        s2.deck[0].times_displayed = 4;
+        s2.board.slots[0] = Some(0);
+        assert_eq!(s2.resolve_spin_effects(), -2);
+    }
+
+    #[test]
+    fn wine_matures_even_when_eaten_by_dwarf() {
+        let data = data();
+        let mut state = RunState::new(&data, 118);
+        let dwarf = data.symbol_id("dwarf").expect("dwarf");
+        let wine = data.symbol_id("wine").expect("wine");
+        state.deck.clear();
+        state.deck.push(Symbol::new(dwarf, data.symbols[dwarf].base_value));
+        state.deck.push(Symbol::new(wine, data.symbols[wine].base_value));
+        state.deck[1].times_displayed = 7; // preregister increments to 8th display
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        // Wine (base 2) matures (+1 -> 3) before dwarf consumes it for 3 * 10 = 30; dwarf pays 1 + 30 = 31, wine pays 3 -> 34.
+        assert_eq!(state.resolve_spin_effects(), 34);
+    }
+
+    #[test]
+    fn clumps_for_purple_pepper_and_rusty_gear_ignore_fp22() {
+        let data = data();
+        let mut state = RunState::new(&data, 119);
+        state.fine_prints.push(22);
+        let coin = data.symbol_id("coin").expect("coin");
+        state.deck.clear();
+        state.deck.push(Symbol::new(coin, data.symbols[coin].base_value));
+        state.deck.push(Symbol::new(coin, data.symbols[coin].base_value));
+        state.deck.push(Symbol::new(coin, data.symbols[coin].base_value));
+        state.items_held.push(data.item_index["purple_pepper"]);
+        state.items_held.push(data.item_index["rusty_gear"]);
+        // Vertical 3-in-a-column clump at (0,0), (0,1), (0,2).
+        state.board.slots[0] = Some(0);
+        state.board.slots[5] = Some(1);
+        state.board.slots[10] = Some(2);
+        // 3 coins * 2 (rusty_gear) = 6, plus purple_pepper = 5 -> 11.
+        assert_eq!(state.resolve_spin_effects(), 11);
+    }
+
+    #[test]
+    fn removed_poslikes_keep_pre_registered_effects() {
+        let data = data();
+        // Diver at (1,0) removes corner anchor at (0,0); anchor still gets its +4 corner bonus.
+        let mut s1 = RunState::new(&data, 120);
+        let anchor = data.symbol_id("anchor").expect("anchor");
+        let diver = data.symbol_id("diver").expect("diver");
+        s1.deck.clear();
+        s1.deck.push(Symbol::new(anchor, data.symbols[anchor].base_value));
+        s1.deck.push(Symbol::new(diver, data.symbols[diver].base_value));
+        s1.board.slots[0] = Some(0); // corner (0, 0)
+        s1.board.slots[1] = Some(1); // (1, 0)
+        // anchor (1 + 4 = 5) + diver (2 + 1 bonus = 3) = 8.
+        assert_eq!(s1.resolve_spin_effects(), 8);
+
+        // Diver at (0,0) removes crab at (1,0); crab still buffs crab at (2,0).
+        let mut s2 = RunState::new(&data, 121);
+        let crab = data.symbol_id("crab").expect("crab");
+        s2.deck.clear();
+        s2.deck.push(Symbol::new(diver, data.symbols[diver].base_value));
+        s2.deck.push(Symbol::new(crab, data.symbols[crab].base_value));
+        s2.deck.push(Symbol::new(crab, data.symbols[crab].base_value));
+        s2.board.slots[0] = Some(0); // diver
+        s2.board.slots[1] = Some(1); // removed crab (gets +3 from surviving crab -> 4)
+        s2.board.slots[2] = Some(2); // surviving crab (gets +3 from removed crab -> 4)
+        // diver (2 + 1 = 3) + crab1 (4) + crab2 (4) = 11.
+        assert_eq!(s2.resolve_spin_effects(), 11);
+    }
+
+    #[test]
+    fn lemon_bonus_on_destroyed_symbol_is_multiplied_by_buffing_powder() {
+        let data = data();
+        let mut state = RunState::new(&data, 122);
+        let buffing_powder = data.symbol_id("buffing_powder").expect("buffing_powder");
+        let spirit = data.symbol_id("spirit").expect("spirit");
+        state.deck.clear();
+        state.deck.push(Symbol::new(buffing_powder, data.symbols[buffing_powder].base_value));
+        state.deck.push(Symbol::new(spirit, data.symbols[spirit].base_value));
+        state.deck[1].times_coins_given = 3; // spirit self-destructs on spin
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.items_held.push(data.item_index["lemon"]);
+        // buffing_powder becomes empty (+1) + spirit (6*2) + spirit empty (1*2)
+        // + 2 adjacent empty slots ((0,1), (1,1): +2 each) + 16 remaining empty slots (16) = 35.
+        assert_eq!(state.resolve_spin_effects(), 35);
+    }
+
+    #[test]
+    fn dove_gets_dual_bonus_on_key_with_adjacent_consumer() {
+        let data = data();
+        let mut state = RunState::new(&data, 123);
+        let dove = data.symbol_id("dove").expect("dove");
+        let key = data.symbol_id("key").expect("key");
+        let safe = data.symbol_id("safe").expect("safe");
+        let miner = data.symbol_id("miner").expect("miner");
+        state.deck.clear();
+        state.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        state.deck.push(Symbol::new(key, data.symbols[key].base_value));
+        state.deck.push(Symbol::new(safe, data.symbols[safe].base_value));
+        state.deck.push(Symbol::new(miner, data.symbols[miner].base_value));
+        state.board.slots[10] = Some(0); // dove (0, 2)
+        state.board.slots[5] = Some(1);  // key (0, 1) adjacent to dove, safe, miner
+        state.board.slots[0] = Some(2);  // safe (0, 0) not adjacent to dove
+        state.board.slots[6] = Some(3);  // miner (1, 1) adjacent to key (not dove)
+        state.resolve_spin_effects();
+        // key gets both check_dove_conditionals (+1) and miner's destroyed==true effect (+1) -> dove +2.
+        assert_eq!(state.deck[0].bonus, 2);
+    }
+
+    #[test]
+    fn rusty_gear_triggers_after_coal_to_diamond_when_not_triggered_earlier() {
+        let data = data();
+        let mut state = RunState::new(&data, 124);
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let coal = data.symbol_id("coal").expect("coal");
+        state.deck.clear();
+        state.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        state.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        let mut c = Symbol::new(coal, data.symbols[coal].base_value);
+        c.times_displayed = 20;
+        state.deck.push(c);
+        state.board.slots[0] = Some(0); // (0, 0) diamond
+        state.board.slots[1] = Some(1); // (1, 0) diamond
+        state.board.slots[2] = Some(2); // (2, 0) coal -> diamond
+        state.items_held.push(data.item_index["rusty_gear"]);
+        // All 3 diamonds form a clump after coal transforms: (5 + 2) * 2 * 3 = 42.
+        assert_eq!(state.resolve_spin_effects(), 42);
+    }
+
+    #[test]
+    fn lemon_on_destroyed_symbol_ignores_non_unconditional_multipliers() {
+        let data = data();
+        let mut state = RunState::new(&data, 125);
+        let candy = data.symbol_id("candy").expect("candy");
+        let toddler = data.symbol_id("toddler").expect("toddler");
+        state.deck.clear();
+        state.deck.push(Symbol::new(candy, data.symbols[candy].base_value));
+        state.deck.push(Symbol::new(toddler, data.symbols[toddler].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.items_held.push(data.item_index["jackolantern"]);
+        state.items_held.push(data.item_index["lemon"]);
+        // candy: 1 * 2 = 2 (jackolantern multiplies candy, NOT the empty-cell lemon +1)
+        // toddler (also halloween): (1 + 6) * 2 = 14
+        // 19 empty cells (18 + destroyed candy): 19 * 1 = 19 -> total = 35 (not 36).
+        assert_eq!(state.resolve_spin_effects(), 35);
+    }
+
+    #[test]
+    fn fine_print_11_matches_godot_double_negative_on_spiritboxes() {
+        let data = data();
+        let mut state = RunState::new(&data, 126);
+        let hooligan = data.symbol_id("hooligan").expect("hooligan");
+        let urn = data.symbol_id("urn").expect("urn");
+        state.deck.clear();
+        state.deck.push(Symbol::new(hooligan, data.symbols[hooligan].base_value));
+        state.deck.push(Symbol::new(urn, data.symbols[urn].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.fine_prints.push(11);
+        state.fine_print_icons.insert(11, "urn".to_owned());
+        state.resolve_spin_effects();
+        assert_eq!(
+            state.deck.iter().filter(|s| data.symbols[s.type_id as usize].name == "spirit").count(),
+            2
+        );
+    }
+
+    #[test]
+    fn destroyed_light_bulb_still_doubles_mid_spin_coal_to_diamond() {
+        let data = data();
+        let mut state = RunState::new(&data, 127);
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let dame = data.symbol_id("dame").expect("dame");
+        let light_bulb = data.symbol_id("light_bulb").expect("light_bulb");
+        let coal = data.symbol_id("coal").expect("coal");
+        state.deck.clear();
+        state.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        state.deck.push(Symbol::new(dame, data.symbols[dame].base_value));
+        let mut bulb = Symbol::new(light_bulb, data.symbols[light_bulb].base_value);
+        bulb.saved = 4;
+        state.deck.push(bulb);
+        let mut c = Symbol::new(coal, data.symbols[coal].base_value);
+        c.times_displayed = 20;
+        state.deck.push(c);
+        state.board.slots[7] = Some(0);  // diamond (2, 1)
+        state.board.slots[8] = Some(1);  // dame (3, 1)
+        state.board.slots[13] = Some(2); // light_bulb (3, 2) -> destroyed on diamond (saved 4 -> 5)
+        state.board.slots[14] = Some(3); // coal (4, 2) -> diamond mid-spin
+        state.items_held.push(data.item_index["cleaning_rag"]);
+        // diamond: (5+1+1)*2*2 = 28, dame: 2, light_bulb: 1, coal->diamond: (5+1+1)*2*2 = 28 -> 59.
+        assert_eq!(state.resolve_spin_effects(), 59);
+    }
+
+    #[test]
+    fn dove_protected_key_blocks_second_key_from_opening_same_chest() {
+        let data = data();
+        let mut state = RunState::new(&data, 128);
+        let dove = data.symbol_id("dove").expect("dove");
+        let key = data.symbol_id("key").expect("key");
+        let lockbox = data.symbol_id("lockbox").expect("lockbox");
+        state.deck.clear();
+        state.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        state.deck.push(Symbol::new(key, data.symbols[key].base_value));
+        state.deck.push(Symbol::new(key, data.symbols[key].base_value));
+        state.deck.push(Symbol::new(lockbox, data.symbols[lockbox].base_value));
+        state.board.slots[2] = Some(0);  // dove (2, 0)
+        state.board.slots[6] = Some(1);  // key #1 (1, 1): adjacent to dove and lockbox
+        state.board.slots[11] = Some(2); // key #2 (1, 2): adjacent to lockbox only
+        state.board.slots[12] = Some(3); // lockbox (2, 2)
+        // dove (2+1) + key #1 (1) + key #2 (1) + lockbox (1) = 6; lockbox stays unopened.
+        assert_eq!(state.resolve_spin_effects(), 6);
+        assert_eq!(state.deck.len(), 4);
+        assert_eq!(state.deck[0].bonus, 1);
+    }
+
+    #[test]
+    fn lemon_pays_again_when_newborn_is_destroyed_in_same_spin() {
+        let data = data();
+        let mut state = RunState::new(&data, 129);
+        let dud = data.symbol_id("dud").expect("dud");
+        let mrs_fruit = data.symbol_id("mrs_fruit").expect("mrs_fruit");
+        let coconut = data.symbol_id("coconut").expect("coconut");
+        state.deck.clear();
+        for slot in 0..BOARD_SLOTS {
+            let tid = match slot {
+                13 => mrs_fruit,
+                19 => coconut,
+                _ => dud,
+            };
+            state.deck.push(Symbol::new(tid, data.symbols[tid].base_value));
+            state.board.slots[slot] = Some(slot);
+        }
+        state.items_held.push(data.item_index["lemon"]);
+        // mrs_fruit (2+2=4) + coconut (1) + coconut's empty slot lemon (1)
+        // + newborn coconut_half (2) + coconut_half's empty slot lemon (1) = 9.
+        assert_eq!(state.resolve_spin_effects(), 9);
+    }
+
+    #[test]
+    fn comedian_with_dark_humor_multiplies_newborn_spirit() {
+        let data = data();
+        let mut state = RunState::new(&data, 130);
+        let dud = data.symbol_id("dud").expect("dud");
+        let comedian = data.symbol_id("comedian").expect("comedian");
+        let urn = data.symbol_id("urn").expect("urn");
+        let hooligan = data.symbol_id("hooligan").expect("hooligan");
+        state.deck.clear();
+        for slot in 0..BOARD_SLOTS {
+            let tid = match slot {
+                7 => comedian,
+                13 => urn,
+                17 => hooligan,
+                _ => dud,
+            };
+            state.deck.push(Symbol::new(tid, data.symbols[tid].base_value));
+            state.board.slots[slot] = Some(slot);
+        }
+        state.items_held.push(data.item_index["dark_humor"]);
+        // comedian (3) + urn (1*3=3) + hooligan (2+6=8) + newborn spirit (6*3=18) = 32.
+        assert_eq!(state.resolve_spin_effects(), 32);
+    }
+
+    #[test]
+    fn fp26_and_fp16_apply_to_empty_cell_left_by_destroyed_very_rare() {
+        let data = data();
+        let mut state = RunState::new(&data, 131);
+        let mega_chest = data.symbol_id("mega_chest").expect("mega_chest");
+        let magic_key = data.symbol_id("magic_key").expect("magic_key");
+        state.deck.clear();
+        state.deck.push(Symbol::new(mega_chest, data.symbols[mega_chest].base_value));
+        state.deck.push(Symbol::new(magic_key, data.symbols[magic_key].base_value));
+        state.board.slots[1] = Some(0);
+        state.board.slots[2] = Some(1);
+        state.fine_prints.push(16);
+        state.fine_prints.push(26);
+        // mega_chest ((3 - 1 + 100) * 3 = 306) + magic_key (2) + mega_chest empty (-1 FP26 - 1 FP16 = -2) = 306.
+        assert_eq!(state.resolve_spin_effects(), 306);
+    }
+
+    #[test]
+    fn midas_bomb_only_triggers_dove_bonus_for_neighbors_with_destroyed_cond_effect() {
+        let data = data();
+        let mut state = RunState::new(&data, 132);
+        let bomb = data.symbol_id("midas_bomb").expect("midas_bomb");
+        let dog = data.symbol_id("dog").expect("dog");
+        let dove = data.symbol_id("dove").expect("dove");
+        let cat = data.symbol_id("cat").expect("cat");
+        let anchor = data.symbol_id("anchor").expect("anchor");
+        state.deck.clear();
+        state.deck.push(Symbol::new(bomb, data.symbols[bomb].base_value));
+        state.deck.push(Symbol::new(dog, data.symbols[dog].base_value));
+        state.deck.push(Symbol::new(dog, data.symbols[dog].base_value));
+        state.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        state.deck.push(Symbol::new(cat, data.symbols[cat].base_value));
+        state.deck.push(Symbol::new(anchor, data.symbols[anchor].base_value));
+        state.deck.push(Symbol::new(dove, data.symbols[dove].base_value));
+        state.board.slots[5] = Some(0);  // midas_bomb (0, 1)
+        state.board.slots[1] = Some(1);  // dog #1 (1, 0): no consumer neighbor
+        state.board.slots[6] = Some(2);  // dog #2 (1, 1): adjacent to cat
+        state.board.slots[2] = Some(3);  // dove #1 (2, 0): sees dog #1 & dog #2
+        state.board.slots[10] = Some(4); // cat (0, 2): no consumer neighbor
+        state.board.slots[11] = Some(5); // anchor (1, 2): adjacent to cat
+        state.board.slots[16] = Some(6); // dove #2 (1, 3): sees cat & anchor
+        state.resolve_spin_effects();
+        // midas_bomb (index 0) is removed after self-destruction, shifting dove indices by -1.
+        assert_eq!(state.deck[2].bonus, 1);
+        assert_eq!(state.deck[5].bonus, 1);
+    }
+
+    #[test]
+    fn mixed_dead_and_alive_same_type_consumers_only_pay_first_group() {
+        let data = data();
+        // Subcase A: destroyed toddler (4, 1) precedes alive toddler (3, 2) in row-major order.
+        let mut state = RunState::new(&data, 133);
+        let zaroff = data.symbol_id("general_zaroff").expect("general_zaroff");
+        let toddler = data.symbol_id("toddler").expect("toddler");
+        let candy = data.symbol_id("candy").expect("candy");
+        state.deck.clear();
+        state.deck.push(Symbol::new(zaroff, data.symbols[zaroff].base_value));
+        state.deck.push(Symbol::new(toddler, data.symbols[toddler].base_value));
+        state.deck.push(Symbol::new(candy, data.symbols[candy].base_value));
+        state.deck.push(Symbol::new(toddler, data.symbols[toddler].base_value));
+        state.board.slots[4] = Some(0);  // general_zaroff (4, 0)
+        state.board.slots[9] = Some(1);  // toddler #1 (4, 1) - destroyed, row-major slot 9
+        state.board.slots[8] = Some(2);  // candy (3, 1)
+        state.board.slots[13] = Some(3); // toddler #2 (3, 2) - alive, row-major slot 13
+        // zaroff (1 + 25 = 26) + toddler #1 (1 + 6 = 7) + candy (1) + toddler #2 (1, suppressed) = 35.
+        assert_eq!(state.resolve_spin_effects(), 35);
+
+        // Subcase B: alive mrs_fruit (0, 0) precedes destroyed mrs_fruit (1, 1) in row-major order.
+        let mut state2 = RunState::new(&data, 134);
+        let mrs_fruit = data.symbol_id("mrs_fruit").expect("mrs_fruit");
+        let banana = data.symbol_id("banana").expect("banana");
+        state2.deck.clear();
+        state2.deck.push(Symbol::new(mrs_fruit, data.symbols[mrs_fruit].base_value));
+        state2.deck.push(Symbol::new(mrs_fruit, data.symbols[mrs_fruit].base_value));
+        state2.deck.push(Symbol::new(banana, data.symbols[banana].base_value));
+        state2.deck.push(Symbol::new(zaroff, data.symbols[zaroff].base_value));
+        state2.board.slots[0] = Some(0);  // mrs_fruit #1 (0, 0) - alive, row-major slot 0
+        state2.board.slots[6] = Some(1);  // mrs_fruit #2 (1, 1) - destroyed, row-major slot 6
+        state2.board.slots[5] = Some(2);  // banana (0, 1)
+        state2.board.slots[12] = Some(3); // general_zaroff (2, 1)
+        state2.resolve_spin_effects();
+        // mrs_fruit #2 is destroyed (index 1 removed); survivor mrs_fruit #1 keeps +1 bonus.
+        assert_eq!(state2.deck[0].bonus, 1);
+    }
+
+    #[test]
+    fn buffing_powder_scales_amethyst_and_pear_growth_with_capsule_machine() {
+        let data = data();
+        let mut state = RunState::new(&data, 135);
+        let powder = data.symbol_id("buffing_powder").expect("buffing_powder");
+        let amethyst = data.symbol_id("amethyst").expect("amethyst");
+        state.deck.clear();
+        state.deck.push(Symbol::new(powder, data.symbols[powder].base_value));
+        state.deck.push(Symbol::new(amethyst, data.symbols[amethyst].base_value));
+        state.board.slots[0] = Some(0);
+        state.board.slots[1] = Some(1);
+        state.items_held.push(data.item_index["capsule_machine"]);
+        state.items_held.push(data.item_index["capsule_machine"]);
+        state.essences_held.push(data.essence_index["capsule_machine_essence"]);
+        // Two capsule_machines + capsule_machine_essence give multiplier 2^(2*2*3) = 4096,
+        // while amethyst permanent growth checks presence once per type: 1 * 2 * 3 = +6 -> (1 + 6) * 4096 = 28672.
+        assert_eq!(state.resolve_spin_effects(), 28672);
+        assert_eq!(state.deck[0].bonus, 6);
+    }
+
+    #[test]
+    fn wildcard_and_copycat_copy_post_spawn_slot_values_and_skip_destroyed_wildcards() {
+        let data = data();
+        // Subcase A: wildcard adjacent to urn -> spirit on a full board with lemon copies 1 + 1 + 6 = 8.
+        let mut state = RunState::new(&data, 136);
+        let wildcard = data.symbol_id("wildcard").expect("wildcard");
+        let urn = data.symbol_id("urn").expect("urn");
+        let hooligan = data.symbol_id("hooligan").expect("hooligan");
+        let dud = data.symbol_id("dud").expect("dud");
+        state.deck.clear();
+        state.deck.push(Symbol::new(wildcard, data.symbols[wildcard].base_value));
+        state.deck.push(Symbol::new(urn, data.symbols[urn].base_value));
+        state.deck.push(Symbol::new(hooligan, data.symbols[hooligan].base_value));
+        for slot in 0..3 {
+            state.board.slots[slot] = Some(slot);
+        }
+        for slot in 3..BOARD_SLOTS {
+            state.deck.push(Symbol::new(dud, data.symbols[dud].base_value));
+            state.board.slots[slot] = Some(slot);
+        }
+        state.items_held.push(data.item_index["lemon"]);
+        // hooligan (8) + urn->spirit slot (1 + 1 + 6 = 8) + wildcard (8) = 24.
+        assert_eq!(state.resolve_spin_effects(), 24);
+
+        // Subcase B: destroyed copycat cat loses wildcarded status on destruction (`change_type("empty")`).
+        let mut state2 = RunState::new(&data, 137);
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let cat = data.symbol_id("cat").expect("cat");
+        let bomb = data.symbol_id("midas_bomb").expect("midas_bomb");
+        state2.deck.clear();
+        state2.deck.push(Symbol::new(dud, data.symbols[dud].base_value));
+        state2.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        state2.deck.push(Symbol::new(cat, data.symbols[cat].base_value));
+        state2.deck.push(Symbol::new(bomb, data.symbols[bomb].base_value));
+        for slot in 0..4 {
+            state2.board.slots[slot] = Some(slot);
+        }
+        for slot in 4..BOARD_SLOTS {
+            state2.deck.push(Symbol::new(dud, data.symbols[dud].base_value));
+            state2.board.slots[slot] = Some(slot);
+        }
+        state2.items_held.push(data.item_index["copycat"]);
+        // diamond (5) + bombed cat (1 * 7 = 7, not copying diamond) = 12.
+        assert_eq!(state2.resolve_spin_effects(), 12);
+    }
+
+    #[test]
+    fn peppers_latch_across_dealt_and_post_coal_transformation_boards() {
+        let data = data();
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let coal = data.symbol_id("coal").expect("coal");
+
+        // 1. Two diamonds + one maturing coal: dealt max_same == 2 (< 3) latches cyan_pepper (+3),
+        //    and post-transformation max_same == 3 latches green_pepper (+3).
+        let mut s1 = RunState::new(&data, 138);
+        s1.deck.clear();
+        s1.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        s1.deck.push(Symbol::new(diamond, data.symbols[diamond].base_value));
+        let mut mat_coal = Symbol::new(coal, data.symbols[coal].base_value);
+        mat_coal.times_displayed = 20;
+        s1.deck.push(mat_coal);
+        s1.board.slots[0] = Some(0);
+        s1.board.slots[1] = Some(1);
+        s1.board.slots[2] = Some(2);
+        s1.items_held.push(data.item_index["cyan_pepper"]);
+        s1.items_held.push(data.item_index["green_pepper"]);
+        // 3 diamonds (7 * 3 = 21) + cyan_pepper (3) + green_pepper (3) = 27.
+        assert_eq!(s1.resolve_spin_effects(), 27);
+
+        // 2. Two young coals + one maturing coal clumped: dealt board latches green_pepper (+3) and purple_pepper (+5).
+        let mut s2 = RunState::new(&data, 139);
+        s2.deck.clear();
+        s2.deck.push(Symbol::new(coal, data.symbols[coal].base_value));
+        s2.deck.push(Symbol::new(coal, data.symbols[coal].base_value));
+        let mut mat_coal2 = Symbol::new(coal, data.symbols[coal].base_value);
+        mat_coal2.times_displayed = 20;
+        s2.deck.push(mat_coal2);
+        s2.board.slots[0] = Some(0);
+        s2.board.slots[1] = Some(1);
+        s2.board.slots[2] = Some(2);
+        s2.items_held.push(data.item_index["green_pepper"]);
+        s2.items_held.push(data.item_index["purple_pepper"]);
+        // 1 diamond (5) + green_pepper (3) + purple_pepper (5) = 13.
+        assert_eq!(s2.resolve_spin_effects(), 13);
     }
 }

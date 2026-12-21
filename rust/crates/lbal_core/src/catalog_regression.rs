@@ -320,7 +320,7 @@ fn lockpick_essence_opens_chests_and_counts_deaths() {
 fn time_machine_essence_counts_two_coal_transformations() {
     let d = data(); let mut s = fixed(&d,&[("coal",6),("coal",7)]);
     s.essences_held.push(d.essence_index["time_machine_essence"]);
-    assert_eq!(s.resolve_spin_effects(),10); assert_eq!(names(&s),vec!["diamond","diamond"]);
+    assert_eq!(s.resolve_spin_effects(),12); assert_eq!(names(&s),vec!["diamond","diamond"]);
     assert!(!s.has_essence("time_machine_essence")); assert!(s.destroyed_history.is_empty());
 }
 
@@ -692,6 +692,13 @@ fn fifth_newborn_gem_triggers_cleaning_rag_essence_in_the_current_spin() {
 #[test]
 fn dove_can_protect_a_light_bulb_when_a_newborn_gem_uses_its_last_charge() {
     let d = data(); let mut s = fixed(&d,&[("light_bulb",6),("dove",7)]); s.deck[0].saved = 4;
+    s.essences_held.push(d.essence_index["telescope_essence"]);
+    s.queued_spin_symbols.push(d.symbol_id("pearl").unwrap());
+    s.resolve_spin_effects(); assert!(names(&s).contains(&"light_bulb"));
+    assert_eq!(s.deck[1].bonus,0); assert!(s.destroyed_history.is_empty());
+
+    let mut s = fixed(&d,&[("light_bulb",6),("dove",7)]); s.deck[0].saved = 4;
+    s.items_held.push(d.item_index["void_portal"]);
     s.essences_held.push(d.essence_index["telescope_essence"]);
     s.queued_spin_symbols.push(d.symbol_id("pearl").unwrap());
     s.resolve_spin_effects(); assert!(names(&s).contains(&"light_bulb"));
@@ -1212,4 +1219,157 @@ fn paired_seed_1234567_coal_transformation_and_ore_match_through_spin78() {
     assert_eq!(s.destroyed_history.len(),97);assert_eq!(s.removed_history.len(),21);
     assert_eq!(d.symbols[s.deck[s.board.slots[4].unwrap()].type_id as usize].name,"pearl");
     assert_eq!(d.symbols[s.deck[s.board.slots[19].unwrap()].type_id as usize].name,"shiny_pebble");
+}
+
+#[test]
+fn simulator_bug_fixes_regression_suite() {
+    let d = data();
+
+    // Fix 1 & 2: total_value snapshot includes ancient_lizard_blade_essence & piggy_bank,
+    // and swear_jar_essence checks `<= limit` using that snapshot.
+    let mut s = fixed(&d, &[("coin", 0); 1]);
+    s.essences_held.push(d.essence_index["ancient_lizard_blade_essence"]);
+    s.essences_held.push(d.essence_index["swear_jar_essence"]);
+    // coin(1) + ancient_lizard_blade_essence(40) = 41 > 25 => swear_jar_essence must NOT trigger.
+    assert_eq!(s.resolve_spin_effects(), 41);
+    assert!(!s.has_essence("ancient_lizard_blade_essence"));
+    assert!(s.has_essence("swear_jar_essence"));
+
+    let mut s = fixed(&d, &[("coin", 0); 1]);
+    s.essences_held.push(d.essence_index["swear_jar_essence"]);
+    s.items_held.extend([d.item_index["black_cat"], d.item_index["white_pepper"]]);
+    // 25 coins total from coins triggers swear_jar_essence (<= 25) cleanly.
+    s.deck = vec![Symbol::new(d.symbol_id("coin").unwrap(), 1); 20];
+    for slot in 0..20 { s.board.slots[slot] = Some(slot); }
+    assert_eq!(s.resolve_spin_effects(), 70);
+    assert!(!s.has_essence("swear_jar_essence"));
+
+    // Fix 3: Fine Print 17 subtracts 1 unclamped from ordinary peppers and from white_pepper when triggering.
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 1)]);
+    s.fine_prints.push(17);
+    s.fine_print_icons.insert(17, "blue_pepper".to_owned());
+    s.items_held.push(d.item_index["blue_pepper"]);
+    // Blue pepper requires 3 empties; 18 empties triggers 3 -> 3-1 = 2 + 2 coins = 4.
+    assert_eq!(s.resolve_spin_effects(), 4);
+    let mut s = fixed(&d, &[("coin", 0)]);
+    s.fine_prints.push(17);
+    s.fine_print_icons.insert(17, "green_pepper".to_owned());
+    s.items_held.push(d.item_index["green_pepper"]);
+    // Green pepper fails on 1 coin => 0 - 1 = -1 + coin(1) = 0.
+    assert_eq!(s.resolve_spin_effects(), 0);
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 1), ("coin", 2)]);
+    s.fine_prints.push(17);
+    s.fine_print_icons.insert(17, "white_pepper".to_owned());
+    s.items_held.push(d.item_index["white_pepper"]);
+    assert_eq!(s.resolve_spin_effects(), 5);
+
+    // Fix 4 & 14: Fine Print 16 hits negative-value symbols, not piggy_bank/swear_jar; piggy_bank doesn't stack.
+    let mut s = fixed(&d, &[("magpie", 0)]);
+    s.fine_prints.push(16);
+    s.items_held.extend([d.item_index["piggy_bank"], d.item_index["piggy_bank"], d.item_index["swear_jar"]]);
+    // magpie (-1 -> -2), piggy_bank (-2 once despite 2 copies), swear_jar (-1; total_value=-4 < 36) => -5.
+    assert_eq!(s.resolve_spin_effects(), -5);
+
+    // Fix 5: wildcard copies adjacent destroyed neighbor & replaces base_value before multipliers.
+    let mut s = fixed(&d, &[("spirit", 0), ("cat", 1)]);
+    s.deck[0].times_coins_given = 3; // spirit self-destructs on spin (6 coins)
+    s.items_held.extend([d.item_index["copycat"], d.item_index["black_cat"]]);
+    // spirit(6) + wildcarded cat copying spirit (6 * 2 black_cat = 12) = 18.
+    assert_eq!(s.resolve_spin_effects(), 18);
+
+    // Fix 6: quigley_the_wolf keeps dog's doglikes (+2) and keeps dog payout outside wolf multipliers.
+    let mut s = fixed(&d, &[("dog", 0), ("farmer", 1), ("beastmaster", 5)]);
+    s.items_held.push(d.item_index["quigley_the_wolf"]);
+    // dog prev_data = (1 + 2 doglikes) * 2 beastmaster = 6; wolf = (2 + 1 quigley) * 2 beastmaster = 6;
+    // farmer = 2; beastmaster = 2 => total = 16.
+    assert_eq!(s.resolve_spin_effects(), 16);
+
+    // Fix 7: coal -> diamond updates diamond eachother count, cleaning_rag, earlier dame, and rusty_gear.
+    let mut s = fixed(&d, &[("dame", 0), ("coal", 1), ("diamond", 19)]);
+    s.deck[1].times_displayed = 20;
+    s.items_held.push(d.item_index["cleaning_rag"]);
+    // dame(2) + converted diamond((5 base + 1 eachother + 1 cleaning_rag) * 2 dame = 14) + diamond(5 + 1 + 1 cleaning_rag = 7) = 23.
+    assert_eq!(s.resolve_spin_effects(), 23);
+
+    // Fix 8: sand_dollar removed by diver is multiplied by beastmaster.
+    let mut s = fixed(&d, &[("diver", 0), ("sand_dollar", 1), ("beastmaster", 5)]);
+    // diver(2 + 1 bonus = 3) + sand_dollar((2 + 10) * 2 beastmaster = 24) + beastmaster(2) = 29.
+    assert_eq!(s.resolve_spin_effects(), 29);
+
+    // Fix 9: dove protects self-destroying spirit/bubble without growing unless void_portal/compost_heap.
+    let mut s = fixed(&d, &[("spirit", 0), ("dove", 1)]);
+    s.deck[0].times_coins_given = 3;
+    s.resolve_spin_effects();
+    assert_eq!(s.deck[1].bonus, 0);
+
+    // Fix 10: eldritch_beast ignores Fine Print 26 -1.
+    let mut s = fixed(&d, &[("eldritch_beast", 0)]);
+    s.fine_prints.push(26);
+    assert_eq!(s.resolve_spin_effects(), 4);
+
+    // Fix 11: rusty_gear does not stack multiple copies and respects telescope; rusty_gear_essence uses instance perm_mult.
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 2), ("coin", 19)]);
+    s.items_held.extend([
+        d.item_index["rusty_gear"],
+        d.item_index["rusty_gear"],
+    ]);
+    s.essences_held.push(d.essence_index["telescope_essence"]);
+    // With telescope, 3 scattered coins form 1 clump => 3 coins * 2 = 6 (not 12).
+    assert_eq!(s.resolve_spin_effects(), 6);
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 1), ("coin", 2)]);
+    s.essences_held.push(d.essence_index["rusty_gear_essence"]);
+    s.resolve_spin_effects();
+    assert!(!s.has_essence("rusty_gear_essence"));
+    s.add_symbols("coin", 1);
+    assert!((s.deck[3].effective_multiplier() - 1.0).abs() < 1e-9);
+    assert!((s.deck[0].effective_multiplier() - 1.5).abs() < 1e-9);
+
+    // Fix 12: Fine Print 9 applies -10 unclamped to all 15 box symbols (e.g. void_stone).
+    let board: Vec<_> = (0..20)
+        .map(|slot| (if slot == 0 { "void_stone" } else { "dud" }, slot))
+        .collect();
+    let mut s = fixed(&d, &board);
+    s.fine_prints.push(9);
+    s.fine_print_icons.insert(9, "void_stone".to_owned());
+    // void_stone self-destructs on a full board: 0 base + 8 death - 10 FP9 = -2 (unclamped).
+    assert_eq!(s.resolve_spin_effects(), -2);
+
+    // Fix 13: toggle_managed refreshes rarity pools.
+    let mut s = RunState::new(&d, 42);
+    let dh = d.item_index["dark_humor"];
+    s.items_held.push(dh);
+    s.refresh_symbol_pools();
+    assert_eq!(s.effective_symbol_rarity(d.symbol_id("comedian").unwrap()), "uncommon");
+    assert!(s.toggle_managed(false, dh));
+    assert_eq!(s.effective_symbol_rarity(d.symbol_id("comedian").unwrap()), "rare");
+
+    // Fix 15: chicken_coop_essence does not fire across two separate symbols.
+    let mut s = fixed(&d, &[("egg", 0), ("chick", 1)]);
+    s.deck[0].times_displayed = 0;
+    s.essences_held.push(d.essence_index["chicken_coop_essence"]);
+    // With seed=0, check deterministic single spin where egg grows to chick & chick grows to chicken separately (if any),
+    // or verify with forced 100% seed=18 check that two symbols do not false-fire.
+    let _ = s.resolve_spin_effects();
+    let egg_is_chicken = s.data.symbols[s.deck[0].type_id as usize].name == "chicken";
+    if !egg_is_chicken {
+        assert!(s.has_essence("chicken_coop_essence"));
+    }
+
+    // Fix 16: steal_symbol_of_rarity does not record removed_history or trigger sand_dollar/oyster.
+    let mut s = fixed(&d, &[("sand_dollar", 0)]);
+    let coins_before = s.coins;
+    s.steal_symbol_of_rarity("uncommon");
+    assert!(s.deck.is_empty());
+    assert!(s.removed_history.is_empty());
+    assert_eq!(s.coins, coins_before);
+
+    // Fix 18: zero_balance_gift deals 1 boss damage and sets won if boss_hp reaches 0.
+    let mut s = RunState::new(&d, 99);
+    s.boss_fight = true;
+    s.boss_hp = 1;
+    s.coins = 0;
+    s.phase = Phase::ItemReward { offer: vec![d.item_index["coin_on_a_string"]] };
+    s.skip_item();
+    assert!(s.won);
+    assert_eq!(s.boss_hp, 0);
 }

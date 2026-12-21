@@ -321,7 +321,7 @@ fn growth_consumption_and_black_pepper_essence_examples() {
     let mut s = fixed(&d,&[("lucky_capsule",6),("lucky_capsule",7)]); s.essences_held.push(d.essence_index["black_pepper_essence"]);
     assert_eq!(s.resolve_spin_effects(),40); assert!(!s.has_essence("black_pepper_essence"));
     let mut s = fixed(&d,&[("buffing_powder",6),("pear",7)]); s.items_held.push(d.item_index["capsule_machine"]);
-    assert_eq!(s.resolve_spin_effects(),8,"pear (base 1 + permanent growth 1) * 4"); assert_eq!(s.deck[0].bonus,1,"one source symbol supplies a x4 buff");
+    assert_eq!(s.resolve_spin_effects(),12,"pear (base 1 + permanent growth 2) * 4"); assert_eq!(s.deck[0].bonus,2,"Slot Icon.tscn scales buffing_powder growth by capsule_machine");
     let mut s = fixed(&d,&[("frozen_fossil",6)]); s.deck[0].times_displayed = 4;
     s.removed_history = vec![d.symbol_id("cultist").unwrap() as u16;3]; s.resolve_spin_effects();
     assert_eq!(names(&s),vec!["eldritch_beast"]); assert_eq!(s.symbol_rule_bonus(s.deck[0].type_id as usize),3);
