@@ -1,63 +1,49 @@
-# lbal-rl · 幸运房东模拟与强化学习
+# lbal-rust · 幸运房东 Rust 模拟器
 
-[中文](README.md) · [English](README.en.md) · [下载模型](https://github.com/ziybkyle/lbal-rl/releases/tag/scratch-142k)
+[中文](README.md) · [English](README.en.md) · [Rust 使用说明](rust/README.md) · [规则保真度](rust/FIDELITY.md)
 
 > [!WARNING]
-> **重要提示：当前公开版本的 Rust 模拟器仍存在较多规则 Bug，与原版（真机）结算并不完全一致！**
+> **当前进度说明（仍在持续对齐原版中）**：本仓库已合并社区 PR #1 并完成 Wave-1 ~ Wave-31 对拍修复，全套单元测试 **372 passed / 0 failed / 1 ignored（0 警告）**。在 99 局进阶 20 真机（Real-Godot）完整轨迹逐回合锁步对拍中，目前达成 **`27 / 99` 整局完全一致**（支持集 **`27 / 76`**）、**`54 / 99` 金币未提前分歧**。
 >
-> 经与原版游戏逐回合实测对拍，本仓库目前公开的规则代码在多种符号变身、套娃计数、道具/精华连锁、复杂交互（如油壶、交换装置、部分胶囊与诅咒）及随机数消耗顺序上均存在差异，**不建议直接将其当作与原版完全等价的真机模拟器用于精确复现、种子筛选或高保真评测**。
->
-> 修复工作尚未完成，因此**当前暂不推送新的源码**，仅先更新说明以免误导。待核心规则修复并充分验证后，再统一推送更新。
+> 部分复杂规则链、以及旋转中暂停交互（如油壶 `oil_can`、交换装置 `swapping_device`、交租弹窗 `rent_item`）仍在对齐完善中，**暂不建议将其视为 100% 等价于原版的真机模拟器**。
 
-`lbal-rl` 是《幸运房东》（Luck be a Landlord）的进阶 20 模拟与训练项目。Rust 模拟器负责每次旋转、候选、交租和房东战的结算。Python 训练面板让策略在模拟器里反复游玩，通过 PPO 学习，并用固定种子评估保存后的模型。训练和评估可在 CPU 上本地完成。
+`lbal-rust` 是《幸运房东》（Luck be a Landlord）进阶 20 的 Rust 规则模拟器，专注于高速、可复现的规则核心与真机对拍。
 
-## 从哪里开始
+仓库已移除旧版 Python/PPO 强化学习训练代码与训练面板，专注于模拟器本身；旧版训练代码已归档保留在 Git 标签 **`archive-rl-v0`**。
 
-| 你想做什么 | 从这里开始 |
+## 快速开始
+
+在仓库根目录的 `game/JSON/` 放入合法取得的四份游戏数据文件（也可通过环境变量 `LBAL_DATA_DIR` 指定路径）：
+
+- `Symbols - JSON.json`
+- `Items - JSON.json`
+- `Essences - JSON.json`
+- `Fine Print - JSON.json`
+
+构建、测试与批量模拟：
+
+```bash
+cd rust
+cargo test --release --workspace --locked
+cargo run --release -p lbal_cli -- --games 10000 --seed 42 --threads 0 --hist
+cargo run --release -p lbal_cli -- --games 1 --seed-text 1234567 --detail
+cargo build --release --locked -p lbal_py
+```
+
+详细参数、工具链说明与 Python 绑定（`lbal_py`）用法见 [rust/README.md](rust/README.md)。
+
+## 项目结构
+
+| 路径 | 说明 |
 | --- | --- |
-| 打开训练面板，跑一次已发布模型的评估 | [安装和使用指南](docs/TRAINING.zh-CN.md)，然后导入 [142,000 局检查点](https://github.com/ziybkyle/lbal-rl/releases/tag/scratch-142k) |
-| 接着训练发布模型，或从随机起点重新开始 | [训练、保存和回退](docs/TRAINING.zh-CN.md#训练保存和回退) |
-| 了解模型怎么选牌，如何设置递增交租奖励和固定种子 | [训练方法](docs/METHOD.zh-CN.md) |
-| 查每局结局、符号抓取率、死亡阶段或牌组规模 | [统计与报表](docs/STATISTICS.zh-CN.md) |
-| 用 Rust 批量模拟，或接入自己的策略 | [Rust 构建、命令行和 Python 接口](rust/README.md) |
-| 对照原版，复现规则差异 | [规则保真度与验证范围](rust/FIDELITY.md) |
+| `rust/crates/lbal_core` | 进阶 20 规则核心、种子、结算与内置基线策略 |
+| `rust/crates/lbal_cli` | 多线程批量模拟与轨迹回放命令行工具 |
+| `rust/crates/lbal_py` | Python 扩展绑定（`lbal_py.Env` / `lbal_py.BatchEnv`） |
+| `rust/crates/lbal_core/examples/lockstep_audit.rs` | 逐回合 JSON-RPC 对拍服务 |
+| `alignment/` | 真机对拍基准夹具、种子与轨迹格式说明 |
+| `rust/AUDIT_FIX_LOG.md` | Wave-1 ~ Wave-31 逐条修复台账与原版依据 |
+| `rust/HANDOFF.md` | 阶段性对拍指标演进与后续路线图 |
 
-Windows x64 和 CPython 3.12 用户可直接使用 Release 中的预编译 Rust 模块。游戏数据从自己的 Steam 安装准备。训练指南包含提取、校验和面板操作步骤。
+## 许可证与版权
 
-## 已发布模型
-
-| 项目 | 数据 |
-| --- | --- |
-| 起点 | 随机权重，进阶 20，累计完成 142,000 局训练 |
-| 模型大小 | 36,599,710 字节，约 34.9 MiB，含优化器状态 |
-| 固定种子评估 | 1,000 局，29 胜（**2.90%**），平均交租 **7.912 次** |
-| 评估条件 | `1900000000` 到 `1900000999`，正常开局，模型取合法动作中的最高分选项，0 局截断 |
-| 游戏规则版本 | `2026-11-09-prespin-overflow-rent-offer-v15` |
-
-历史训练中有 2,000 局使用了实验性的探索偏置。最后 1,000 局使用标准探索和递增交租奖励。上表是在保存点上单独跑出的评估成绩。导入后累计局数从 142,000 开始，本机逐局日志从第一次续训开始。[参数、规则数据和校验信息](data/published_scratch_142k.json)
-
-可以下载 [候选统计示例](https://github.com/ziybkyle/lbal-rl/releases/download/scratch-142k/scratch-142k-analysis.html)，用浏览器查看实际的 1,000 局抓取排名。每局的结果和终局数据也有 [CSV](https://github.com/ziybkyle/lbal-rl/releases/download/scratch-142k/scratch-142k-evaluation.csv)。
-
-## 当前 Rust 规则
-
-- **旋转与连锁**区分消除和移除，分别记录符号池。修正多符号对同一目标的效果、新符号落位、矿石、骨灰瓮、肥皂和椰子的结算，以及兔子和葡萄酒的一次性成熟加成。
-- **候选与代币**支持信用卡和精华提供 20 或 30 个符号候选。重掷保留原符号奖励的品质保证；物品与精华候选没有重掷动作。修正额外候选与交租奖励的顺序。
-- **物品与交租**修正旋转前移除兑现、精华充能和消耗、物品开关，以及使用急救物品后重新检查租金。舒适枕头及精华有可选的使用时机。
-- **房东战与复现**修正小字条款的抽取、目标及生效时机。观测包含条款、物品进度、分类符号池与候选的旋转前效果。原版对拍覆盖了已记录的种子和结算路径，其他路径仍可能有差异。[规则核对记录](rust/FIDELITY.md)
-
-内置手工策略使用种子 `42` 到 `10041` 模拟 10,000 局，通关 512 局（5.12%），平均交租 6.73 次。本机 20 线程的 Rust release 构建约用 3.9 秒。PPO 训练另有网络采样、参数更新与写盘开销。[复现命令](rust/README.md#批量模拟与复现)
-
-## 代码与数据
-
-| 路径 | 内容 |
-| --- | --- |
-| `rust/` | 规则核心、批量模拟命令和 Python 绑定 |
-| `python/training_ui.py` | 训练、评估、走势图和统计入口 |
-| `python/train_fresh_rules.py` | 新建或续训 PPO，保存模型与逐局数据 |
-| `python/candidate_policy.py` | 候选评分网络与动作掩码策略 |
-| `python/training_analytics.py` | 从逐局日志生成可排序的离线 HTML 报表 |
-| `data/` | 策略数据、规则特征和发布检查点清单 |
-
-反馈规则差异时请附模拟器版本、种子类型、动作顺序和首次出现差异的旋转。反馈训练结果时请附模型保存点、奖励配置、评估种子与局数。
-
-作者为群友镜中人。源代码采用 [MIT 许可证](LICENSE)。游戏本体、原始数据、文本和美术的权利归原作者所有，使用时请从自己的游戏副本准备数据。
+源代码采用 [MIT 许可证](LICENSE)。游戏本体、原始数据、文本与美术资源权利归原作者所有，本仓库不包含游戏原始数据，使用时请从自己的游戏副本准备。
