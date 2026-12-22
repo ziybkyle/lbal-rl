@@ -3,7 +3,7 @@
 [Project overview](../README.en.md) | [中文](README.md) | [Fidelity notes](FIDELITY.md) | [Fix log](AUDIT_FIX_LOG.md) | [Handoff](HANDOFF.md)
 
 > [!WARNING]
-> **Status Notice:** This workspace includes community PR #1 plus Waves 1–40 alignment fixes (all **`99 / 99`** runs supported including `oil_can`/`swap`, **`36 / 99` exact full-run matches**, **`42 / 99`** coin matches on the Floor-20 real-Godot benchmark; 383 unit tests passing with 0 warnings).
+> **Status Notice:** This workspace includes community PR #1 plus Waves 1–47 alignment fixes (all **`100 / 100`** runs supported including `rent_item`/`oil_can`/`swap`, **`39 / 100` exact full-run matches**, **`43 / 100`** coin matches on the Floor-20 real-Godot benchmark; 389 unit tests passing with 0 warnings). See [alignment/README.md](../alignment/README.md) to reproduce and continue alignment.
 >
 > Remaining late-game complex rule chains are still WIP. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
 
@@ -64,4 +64,4 @@ obs, reward, done, info = env.step(0)  # 0 spins when ready; during offers, pass
 
 JSON observations include `rules_version`, `managed_items`, `boss_context`, `symbol_history_counts`, and each symbol offer's `pre_spin_effect`. Detailed spin accounting is opt-in: call `set_diagnostics(True)` and then read `diagnostics()` after a spin.
 
-> Legacy Python/PPO training scripts, UI panel, and Gym wrapper are archived at Git tag `archive-rl-v0`.
+> Legacy Python/PPO training scripts, UI panel, and Gym wrapper are archived at Git tag `archive-rl-v0`. That archived RL code is very rough/experimental and likely contains bugs or structural issues; keep it for historical reference only and **use with caution**.

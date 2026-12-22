@@ -3677,12 +3677,10 @@ impl<'a> RunState<'a> {
     /// rarities in common/uncommon/rare/very_rare order.
     fn pick_group_rarity(&mut self, group: &str, min: Option<Rarity>) -> Option<usize> {
         let (uncommon, rare, very_rare) = self.spin_rarity_chances();
-        let fp23_factor = if self.has_fine_print(23) {
-            1.0 / self.fp_value(23, 0).max(1.0)
-        } else {
-            1.0
-        };
-        let lucky = self.rarity_lucky_factor() * self.spin_rarity_penalty * fp23_factor;
+        // `Main.1.gd:2063-2068`: Fine Print 23 only divides `rarity_bonuses["symbols"]`
+        // at end-of-spin right before post-spin symbol offers, never during in-spin
+        // `tiles_to_add` / `change_type` group spawns (`Slot Icon.0.gd:2245`).
+        let lucky = self.rarity_lucky_factor() * self.spin_rarity_penalty;
         let uncommon = uncommon * lucky;
         let rare = rare * lucky;
         let very_rare = very_rare * lucky;
@@ -4085,6 +4083,8 @@ impl<'a> RunState<'a> {
         let mut uncond_slot_mult = [1.0f64; BOARD_SLOTS];
         let mut swap_essence_slot_mult = [1.0f64; BOARD_SLOTS];
         let mut exits = vec![SymbolExit::Present; deck_len];
+        let mut giver_destroyed_after_target: HashMap<usize, Vec<usize>> = HashMap::new();
+        let mut deferred_givers: HashSet<usize> = HashSet::new();
         let mut transformed_in_place = vec![false; deck_len];
         let mut spawned: Vec<usize> = Vec::new();
         // Natural additions flush in effect order while no destruction is
@@ -4974,7 +4974,7 @@ impl<'a> RunState<'a> {
                             }
                         }
                     }
-                    "snail" | "turtle" => {
+                    "snail" | "turtle" | "owl" | "sloth" | "robin_hood" => {
                         self.apply_slow_bonus(index, &name, &values, &mut spin_bonus);
                     }
                     "d3" | "d5" => {
@@ -5447,6 +5447,9 @@ impl<'a> RunState<'a> {
                                 continue;
                             }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
+                            if deferred_givers.insert(index) {
+                                giver_destroyed_after_target.entry(n).or_default().push(index);
+                            }
                             opened = true;
                             self.grow_when_buffed(n);
                             mult[n] *= factor;
@@ -5530,6 +5533,9 @@ impl<'a> RunState<'a> {
                                 continue;
                             }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
+                            if deferred_givers.insert(index) {
+                                giver_destroyed_after_target.entry(n).or_default().push(index);
+                            }
                             opened = true;
                         }
                     }
@@ -6351,6 +6357,11 @@ impl<'a> RunState<'a> {
                                 continue;
                             }
                             if !exits[n].is_gone() { exits[n] = SymbolExit::Destroyed; } self.note_consumption(index, n);
+                            if self.data.symbols[self.deck[n].type_id as usize].name == "thief"
+                                && deferred_givers.insert(index)
+                            {
+                                giver_destroyed_after_target.entry(n).or_default().push(index);
+                            }
                             eaten = true;
                         }
                     }
@@ -6842,9 +6853,24 @@ impl<'a> RunState<'a> {
             }
         }
 
+        let mut recorded_destroyed = vec![false; deck_len];
         for (index, _, _) in entries.iter().copied() {
             match exits[index] {
-                SymbolExit::Destroyed => self.record_destruction(self.deck[index].type_id),
+                SymbolExit::Destroyed => {
+                    if deferred_givers.contains(&index) {
+                        continue;
+                    }
+                    recorded_destroyed[index] = true;
+                    self.record_destruction(self.deck[index].type_id);
+                    if let Some(givers) = giver_destroyed_after_target.get(&index) {
+                        for &g in givers {
+                            if exits[g] == SymbolExit::Destroyed && !recorded_destroyed[g] {
+                                recorded_destroyed[g] = true;
+                                self.record_destruction(self.deck[g].type_id);
+                            }
+                        }
+                    }
+                }
                 SymbolExit::Removed => {
                     let id = self.deck[index].type_id;
                     self.removed_history.push(id);
@@ -6854,6 +6880,12 @@ impl<'a> RunState<'a> {
                     }
                 }
                 SymbolExit::Present => {}
+            }
+        }
+        for (index, _, _) in entries.iter().copied() {
+            if exits[index] == SymbolExit::Destroyed && !recorded_destroyed[index] {
+                recorded_destroyed[index] = true;
+                self.record_destruction(self.deck[index].type_id);
             }
         }
         let destroyed_count = exits.iter().filter(|exit| exit.is_destroyed()).count() as i32;
@@ -8414,6 +8446,7 @@ impl<'a> RunState<'a> {
             let saved = if source_is_spawned {
                 if let Some(state) = states.get_mut(&source) {
                     state.saved += 1;
+                    self.deck[source].saved = state.saved;
                     state.saved
                 } else {
                     0
@@ -8812,6 +8845,58 @@ impl<'a> RunState<'a> {
                             &mut dynamic_feeds,
                             income,
                         );
+                    }
+                }
+            }
+            if !self.has_item("holy_water") && !self.holy_water_active {
+                for &index in &pending {
+                    if !states.get(&index).is_some_and(|s| s.visible && !s.exit.is_gone()) {
+                        continue;
+                    }
+                    let type_id = self.deck[index].type_id as usize;
+                    if self.data.symbols[type_id].name != "hex_of_draining" {
+                        continue;
+                    }
+                    let Some(slot) = self.board_slot_of(index) else {
+                        continue;
+                    };
+                    let (x, y) = (slot % BOARD_COLS, slot / BOARD_COLS);
+                    let mut possible: Vec<usize> = self
+                        .neighbor_indexes(x, y, index)
+                        .into_iter()
+                        .filter(|&n| {
+                            states
+                                .get(&n)
+                                .map(|s| s.visible && !s.exit.is_gone())
+                                .unwrap_or_else(|| {
+                                    !survivor_destroyed.contains(&n)
+                                        && !survivor_removed.contains(&n)
+                                })
+                        })
+                        .collect();
+                    if possible.is_empty() {
+                        continue;
+                    }
+                    self.rng.shuffle(&mut possible);
+                    let target = possible[0];
+                    let mut chance = self.data.symbols[type_id].values.first().copied().unwrap_or(30.0);
+                    if self.fp_affects(8, "hex_of_draining") {
+                        chance *= self.fp_value(8, 0).max(1.0);
+                    }
+                    if !self.fp_affects(13, "hex_of_draining") && self.rng.unit() * 100.0 < chance {
+                        let is_spawned = states.contains_key(&target);
+                        Self::multiply_spawn_target(
+                            &mut states,
+                            &mut survivor,
+                            &survivor_destroyed,
+                            target,
+                            is_spawned,
+                            0.0,
+                            income,
+                        );
+                        if let Some(tslot) = self.board_slot_of(target) {
+                            wave_drained_slots[tslot] = true;
+                        }
                     }
                 }
             }
@@ -9321,14 +9406,17 @@ impl<'a> RunState<'a> {
         let spawned_voids: Vec<(usize, usize, usize, usize, i32)> = states
             .iter()
             .filter_map(|(&index, state)| {
-                if !state.visible || state.exit.is_gone() {
+                if !state.visible {
                     return None;
                 }
                 let def = &self.data.symbols[self.spawn_type_after_items(index)];
                 if !matches!(def.name.as_str(), "void_fruit" | "void_creature" | "void_stone") {
                     return None;
                 }
-                let slot = self.board_slot_of(index)?;
+                let slot = newborn_slots
+                    .get(&index)
+                    .copied()
+                    .or_else(|| self.board_slot_of(index))?;
                 Some((
                     index,
                     slot,
@@ -14618,6 +14706,40 @@ mod tests {
     }
 
     #[test]
+    fn newborn_hex_of_draining_drains_adjacent_symbol() {
+        let data = data();
+        let cat = data.symbol_id("cat").expect("cat");
+        let time_capsule = data.symbol_id("time_capsule").expect("time_capsule");
+        let hex_draining = data.symbol_id("hex_of_draining").expect("hex_of_draining");
+        let dud = data.symbol_id("dud").expect("dud");
+        let mut drained = false;
+        let mut undrained = false;
+        for seed in 1..40u64 {
+            let mut s = RunState::new(&data, seed);
+            s.deck.clear();
+            s.deck.push(Symbol::new(cat, data.symbols[cat].base_value));
+            let mut cap = Symbol::new(time_capsule, 0);
+            cap.times_displayed = 1;
+            s.deck.push(cap);
+            s.board.slots = [None; BOARD_SLOTS];
+            s.board.slots[0] = Some(0);
+            s.board.slots[1] = Some(1);
+            for slot in 2..BOARD_SLOTS {
+                s.deck.push(Symbol::new(dud, 0));
+                s.board.slots[slot] = Some(s.deck.len() - 1);
+            }
+            s.destroyed_history.push(hex_draining as u16);
+            let income = s.resolve_spin_effects();
+            if income == 3 {
+                drained = true;
+            } else if income == 4 {
+                undrained = true;
+            }
+        }
+        assert!(drained && undrained, "expected newborn hex_of_draining to drain cat (income=3) on some seeds and miss (income=4) on others");
+    }
+
+    #[test]
     fn destroyed_dwarf_consumption_bonus_is_not_multiplied_by_dwarven_anvil() {
         let data = data();
         let mut s = RunState::new(&data, 1);
@@ -15095,6 +15217,57 @@ mod tests {
     }
 
     #[test]
+    fn destroyed_newborn_void_stone_still_pays_birth_empty_neighbor() {
+        let data = data();
+        let void_stone = data.symbol_id("void_stone").expect("void_stone");
+        let coin = data.symbol_id("coin").expect("coin");
+        let dud = data.symbol_id("dud").expect("dud");
+        let mut s = RunState::new(&data, 1);
+        s.deck.clear();
+        s.deck.push(Symbol::new(void_stone, data.symbols[void_stone].base_value));
+        s.deck.push(Symbol::new(coin, data.symbols[coin].base_value));
+        s.board.reels = std::array::from_fn(|_| Vec::new());
+        for col in 0..BOARD_COLS {
+            s.board.reels[col] = vec![None; BOARD_ROWS];
+            s.board.positions[col] = (0..BOARD_ROWS as i32).collect();
+        }
+        s.board.reels[1][0] = Some(0); // slot 1: void_stone placed when slot 0 was empty
+        s.board.reels[0][0] = Some(1); // slot 0: coin later filled slot 0, leaving no empty neighbors
+        for slot in 2..BOARD_SLOTS {
+            s.deck.push(Symbol::new(dud, 0));
+            s.board.reels[slot % BOARD_COLS][slot / BOARD_COLS] = Some(s.deck.len() - 1);
+        }
+        s.board.sync_slots();
+        let mut birth_empties = HashMap::new();
+        birth_empties.insert(0usize, vec![0usize]);
+        let mut income = 0;
+        let mut fb = false;
+        let mut pp = false;
+        let mut gp = false;
+        s.apply_spawned_effects_with_mult(
+            &[0, 1],
+            &[None; BOARD_SLOTS],
+            &[0; BOARD_SLOTS],
+            &HashMap::new(),
+            0,
+            &[1.0; BOARD_SLOTS],
+            &[1.0; BOARD_SLOTS],
+            &[false; BOARD_SLOTS],
+            &[0; BOARD_SLOTS],
+            &[None; BOARD_SLOTS],
+            &[false; BOARD_SLOTS],
+            &mut fb,
+            &mut pp,
+            &mut gp,
+            &[],
+            &birth_empties,
+            &mut income,
+        );
+        // void_stone destroys itself (+8) + coin (1) + slot 0 birth-time empty (1) = 10.
+        assert_eq!(income, 10);
+    }
+
+    #[test]
     fn newborn_spirit_in_negative_essence_capsule_slot_does_not_increment_times_coins_given() {
         let data = data();
         let spirit = data.symbol_id("spirit").expect("spirit");
@@ -15138,11 +15311,11 @@ mod tests {
     }
 
     #[test]
-    fn pick_group_rarity_respects_fp23_and_newborn_ore_fp15() {
+    fn pick_group_rarity_ignores_fp23_and_newborn_ore_respects_fp15() {
         let data = data();
         let ore = data.symbol_id("ore").expect("ore");
         let dud = data.symbol_id("dud").expect("dud");
-        // Verify FP 23 reduces rare/uncommon gem upgrade rate in pick_group_rarity.
+        // Verify FP 23 does NOT affect in-spin pick_group_rarity (only post-spin offers).
         let mut no_fp = RunState::new(&data, 7);
         no_fp.rents_paid = 5;
         let mut with_fp = RunState::new(&data, 7);
@@ -15164,9 +15337,9 @@ mod tests {
                 }
             }
         }
-        assert!(
-            non_common_with_fp < non_common_no_fp,
-            "expected FP 23 to lower non-common gems: {non_common_with_fp} vs {non_common_no_fp}"
+        assert_eq!(
+            non_common_with_fp, non_common_no_fp,
+            "FP 23 must not affect in-spin pick_group_rarity (only post-spin offers)"
         );
 
         // Verify newborn ore with FP 15 does not spawn a gem or consume x_ray_machine_essence.
@@ -15728,5 +15901,84 @@ mod tests {
             .find(|p| p.name == "banana_peel")
             .expect("newborn banana_peel in slot 1");
         assert_eq!(peel.multiplier, 2.0, "newborn landing in swapped slot 1 must keep 2x");
+    }
+
+    #[test]
+    fn destroyed_history_records_lockbox_before_key_regardless_of_column_order() {
+        let data = data();
+        let mut s = RunState::new(&data, 505);
+        let key = data.symbol_id("key").expect("key");
+        let lockbox = data.symbol_id("lockbox").expect("lockbox");
+        let dud = data.symbol_id("dud").expect("dud");
+        s.deck.clear();
+        for slot in 0..BOARD_SLOTS {
+            let sym_id = match slot {
+                0 => key,     // x=0, y=0 (earlier column)
+                1 => lockbox, // x=1, y=0 (later column, destroyed first by key)
+                _ => dud,
+            };
+            s.deck.push(Symbol::new(sym_id, data.symbols[sym_id].base_value));
+            s.board.slots[slot] = Some(slot);
+        }
+        let _ = s.resolve_spin_effects();
+        assert_eq!(
+            s.destroyed_history,
+            vec![lockbox as u16, key as u16],
+            "Godot records lockbox destruction before key self-destruction"
+        );
+    }
+
+    #[test]
+    fn newborn_light_bulb_persists_saved_charge_to_deck() {
+        let data = data();
+        let mut s = RunState::new(&data, 506);
+        let capsule = data.symbol_id("time_capsule").expect("time_capsule");
+        let bulb = data.symbol_id("light_bulb").expect("light_bulb");
+        let diamond = data.symbol_id("diamond").expect("diamond");
+        let dud = data.symbol_id("dud").expect("dud");
+        s.deck.clear();
+        for slot in 0..BOARD_SLOTS {
+            let sym_id = match slot {
+                0 => capsule,
+                1 => diamond,
+                _ => dud,
+            };
+            s.deck.push(Symbol::new(sym_id, data.symbols[sym_id].base_value));
+            s.board.slots[slot] = Some(slot);
+        }
+        s.destroyed_history.push(bulb as u16);
+        let _ = s.resolve_spin_effects();
+        let nb = s
+            .deck
+            .iter()
+            .find(|sym| sym.type_id as usize == bulb)
+            .expect("newborn light_bulb");
+        assert_eq!(nb.times_displayed, 1);
+        assert_eq!(nb.saved, 1);
+    }
+
+    #[test]
+    fn destroyed_robin_hood_still_pays_slow_bonus() {
+        let data = data();
+        let mut s = RunState::new(&data, 507);
+        let zaroff = data.symbol_id("general_zaroff").expect("general_zaroff");
+        let robin = data.symbol_id("robin_hood").expect("robin_hood");
+        let dud = data.symbol_id("dud").expect("dud");
+        s.deck.clear();
+        for slot in 0..BOARD_SLOTS {
+            let sym_id = match slot {
+                0 => zaroff,
+                1 => robin,
+                _ => dud,
+            };
+            let mut sym = Symbol::new(sym_id, data.symbols[sym_id].base_value);
+            if slot == 1 {
+                sym.times_displayed = 3; // reaches 4 on this spin
+            }
+            s.deck.push(sym);
+            s.board.slots[slot] = Some(slot);
+        }
+        // general_zaroff (1 + 25 = 26) + destroyed robin_hood (-4 + 25 = 21) = 47
+        assert_eq!(s.resolve_spin_effects(), 47);
     }
 }

@@ -3,7 +3,7 @@
 [项目首页](../README.md) | [English](README.en.md) | [规则保真度](FIDELITY.md) | [修复台账](AUDIT_FIX_LOG.md) | [交接文档](HANDOFF.md)
 
 > [!WARNING]
-> **重要提示：当前已合入社区 PR #1 与 Wave-1 ~ Wave-40 对拍修复，但在 99 局真机（Real-Godot）进阶 20 完整轨迹对拍中仍处于推进阶段（已支持全部 `99 / 99` 局含 `oil_can`/`swap`，当前 `36 / 99` 整局完全一致，`42 / 99` 金币一致，383 条单测全过 0 警告）。**
+> **重要提示：当前已合入社区 PR #1 与 Wave-1 ~ Wave-47 共 105 项对拍修复，在 100 局真机（Real-Godot）进阶 20 完整轨迹对拍中已全集支持（含 `rent_item`/`oil_can`/`swap`），达成 `39 / 100` 整局完全一致、`43 / 100` 金币一致，389 条单测全过 0 警告。** 复现方法与 100 局基准数据见 [alignment/README.md](../alignment/README.md)。
 >
 > 部分后期复杂结算链尚未全部对齐，**暂不建议将其当作与原版 100% 等价的真机模拟器**。
 
@@ -64,4 +64,4 @@ obs, reward, done, info = env.step(0)  # Ready 阶段传 0 执行旋转；候选
 
 JSON 观测包含 `rules_version`、`managed_items`、`boss_context`、`symbol_history_counts` 和候选的 `pre_spin_effect`。默认观测不收集逐符号结算轨迹；核查局面时可通过 `set_diagnostics(True)` 开启，再调用 `diagnostics()` 查看上一次旋转明细和两个符号池。
 
-> 旧版 Python/PPO 训练脚本、训练面板与 Gym 包装已归档至 Git 标签 `archive-rl-v0`。
+> 旧版 Python/PPO 训练脚本、训练面板与 Gym 包装已归档至 Git 标签 `archive-rl-v0`。该归档版本非常粗糙，可能存在较多 bug 或结构性问题，仅作历史留档，**建议谨慎使用**。

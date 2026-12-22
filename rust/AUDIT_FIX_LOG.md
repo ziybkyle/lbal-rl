@@ -422,3 +422,29 @@
     - 单元测试 **`383 passed; 0 failed; 1 ignored; 0 warnings`**（`lbal_core` 355 + `core` 26 + `rule_observations` 2）。
     - **`WEZEU6LP93` 直接转为整局一致**！
     - **整局完全一致：`36 / 99`**（支持集 **`36 / 99`，已覆盖全部 `oil_can`/`swap` 局，0 `unsupported_op`**），**金币未提前分歧：`42 / 99`**，**0 回归**。
+
+---
+
+### Wave-42 ~ Wave-47（Round-44 ~ Round-47，2026-12-22，100 局全集 `39 / 100`）
+- **`W42-1` + `W43-1` 符号销毁历史顺序与 `destroy_giver_on_destroy` 延迟入列**：
+  - `state.rs` 在保持原版 `(x, y)` `destroy_symbols` 顺序记录 `destroyed_history` 的同时，对带 `destroy_giver_on_destroy` 的给予者（`key`、`magic_key`、作用于 `thief` 的 `banana_peel`）延迟到其摧毁目标之后立即记录（`giver_destroyed_after_target` / `deferred_givers`，对齐 `Slot Icon.0.gd:686`）。
+  - 单测：`state::tests::destroyed_history_records_lockbox_before_key_regardless_of_column_order`。
+- **`W42-2` 当回合新生 `light_bulb` 充能写回牌库**：
+  - `state.rs` 在 `apply_spawned_effects_with_mult` 中将新生 `light_bulb` 消耗后的 `state.saved` 写回 `self.deck[source].saved`。
+  - 单测：`state::tests::newborn_light_bulb_persists_saved_charge_to_deck`（**`6VU4JPNX1P` 直接转为整局一致**）。
+- **`W43-2` 当回合被销毁慢速符号仍结算 `apply_slow_bonus`**：
+  - `state.rs` 将 `"owl" | "sloth" | "robin_hood"` 一并纳入被销毁慢速符号的 `apply_slow_bonus` 分支（对齐 `Slot Icon.0.gd:5584`）。
+  - 单测：`state::tests::destroyed_robin_hood_still_pays_slow_bonus`（**`ZEY4YQ3PZX` 直接转为整局一致**）。
+- **`W45-1` 细则 23（`FP 23`）不作用于局内 `pick_group_rarity`**：
+  - `Main.1.gd:304` 每回合初重置 `rarity_bonuses` 为 `1.0`，`FP 23` 仅在回合末 `Main.1.gd:2063-2068` 弹出三选一时除法生效，不影响局内 `tiles_to_add` / `change_type`（`Slot Icon.0.gd:2245`）。移除 `pick_group_rarity` 中的 `fp23_factor`。
+  - 单测：`state::tests::pick_group_rarity_ignores_fp23_and_newborn_ore_respects_fp15`。
+- **`W46-1` 新生 `hex_of_draining` 在同波末段抽取邻格**：
+  - `state.rs` 在 `apply_spawned_effects_with_mult` 同波邻格交互（如 `eldritch_beast` 吞食）之后，为存活的可见新生 `hex_of_draining` 执行随机邻格抽取（`rng.shuffle` + 30% 概率置 `0` 收益并标记 `wave_drained_slots`）。
+  - 单测：`state::tests::newborn_hex_of_draining_drains_adjacent_symbol`。
+- **`W47-1` 被毁的新生虚空符号（`void_fruit`/`void_creature`/`void_stone`）仍结算出生时/终局空邻格加值**：
+  - `state.rs` `spawned_voids` 放开 `!state.exit.is_gone()` 限制并使用 `newborn_slots.get(&index)`（对齐 `Slot Icon.0.gd:5325` 出生时已向邻格登记的空位效果）。
+  - 单测：`state::tests::destroyed_newborn_void_stone_still_pays_birth_empty_neighbor`。
+- **100 局基准集补全与 Round-47 结果**（`alignment/diff_report_latest.json`）：
+  - 原第 75 局 `G34SY54G86` 在原版 Godot 真机中稳定触发 `WinError 10054` 崩溃，已替换为第 101 个确定性种子 `RC8HLQ9EPV`（`won = True`，**直接整局完全一致**），形成完整 **100 局**基准集（`alignment/trajectories_100.jsonl.gz`）。
+  - 单元测试：**`389 passed; 0 failed; 1 ignored; 0 warnings`**（`lbal_core` 361 + `core` 26 + `rule_observations` 2）。
+  - 100 局对拍：**`39 / 100` 整局完全一致**、**`43 / 100` 金币未提前分歧**、**0 回归**（Wave-1 ~ Wave-47 共 **105** 项追踪修复）。

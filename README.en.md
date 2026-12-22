@@ -3,13 +3,14 @@
 [中文](README.md) · [English](README.en.md) · [Rust Workspace Guide](rust/README.en.md) · [Fidelity Notes](rust/FIDELITY.md)
 
 > [!WARNING]
-> **Status Notice (Alignment Still In Progress):** This repository includes community PR #1 plus Waves 1–40 alignment fixes (**383 passed / 0 failed / 1 ignored, 0 warnings**). On the 99-run Floor-20 real-Godot lockstep benchmark, all **`99 / 99`** runs (including `rent_item`, `oil_can`, and `swap`) are now supported end-to-end, achieving **`36 / 99` exact full-run matches** and **`42 / 99` coin matches**.
+> **Status Notice (Alignment Still In Progress):** This repository includes community PR #1 plus Waves 1–47 alignment fixes (**105 tracked fixes**, **389 passed / 0 failed / 1 ignored, 0 warnings**). On the **100-run** Floor-20 real-Godot lockstep benchmark, all **`100 / 100`** runs (including `rent_item`, `oil_can`, and `swap`) are supported end-to-end, achieving **`39 / 100` exact full-run matches** and **`43 / 100` coin matches**.
 >
 > Remaining late-game complex rule chains are still work in progress. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
 
 `lbal-rust` is a fast, deterministic Floor-20 simulator for *Luck be a Landlord* written in Rust, focused on engine accuracy and real-game lockstep verification.
 
-Legacy Python/PPO reinforcement-learning training code and UI panels have been removed from `main` to keep the repository focused strictly on the simulator. The previous state is preserved under the Git tag **`archive-rl-v0`**.
+> [!CAUTION]
+> **Legacy RL Archive (`archive-rl-v0`):** Legacy Python/PPO reinforcement-learning training code and UI panels have been removed from `main` and preserved only under Git tag **`archive-rl-v0`**. That archived RL code is **very rough/experimental** and likely contains bugs or structural issues; it is kept for historical reference only — **use with caution**.
 
 ## Quick Start
 
@@ -40,8 +41,8 @@ See [rust/README.en.md](rust/README.en.md) for toolchain notes, CLI options, and
 | `rust/crates/lbal_cli` | Multi-threaded batch simulation and trace replay CLI |
 | `rust/crates/lbal_py` | Python bindings (`lbal_py.Env` / `lbal_py.BatchEnv`) |
 | `rust/crates/lbal_core/examples/lockstep_audit.rs` | Step-by-step JSON-RPC lockstep audit harness |
-| `alignment/` | Real-game alignment fixtures, seeds, and trace schema |
-| `rust/AUDIT_FIX_LOG.md` | Detailed Waves 1–40 fix log with Godot reference lines |
+| `alignment/` | 100-run real-Godot benchmark trajectories (`trajectories_100.jsonl.gz`), lockstep diff runner (`run_lockstep_diff.py`), latest report, and contributor guide ([alignment/README.md](alignment/README.md)) |
+| `rust/AUDIT_FIX_LOG.md` | Detailed Waves 1–47 fix log with Godot reference lines |
 | `rust/HANDOFF.md` | Benchmark progress history and roadmap |
 
 ## License & Copyright

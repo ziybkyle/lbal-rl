@@ -1,0 +1,6402 @@
+{
+  "total_episodes": 100,
+  "exact_match": 39,
+  "coin_match": 43,
+  "diverged": 61,
+  "category_counts": [
+    [
+      "coins",
+      19
+    ],
+    [
+      "coins+board+deck",
+      14
+    ],
+    [
+      "coins+board+deck+destroyed",
+      9
+    ],
+    [
+      "coins+hp",
+      3
+    ],
+    [
+      "coins+board+deck+removed",
+      2
+    ],
+    [
+      "board",
+      2
+    ],
+    [
+      "coins+board+deck_stats",
+      2
+    ],
+    [
+      "board+deck+destroyed",
+      1
+    ],
+    [
+      "coins+board+offer",
+      1
+    ],
+    [
+      "coins+deck_stats+removed",
+      1
+    ],
+    [
+      "coins+deck_stats",
+      1
+    ],
+    [
+      "coins+board+deck+items+destroyed+removed",
+      1
+    ],
+    [
+      "board+deck",
+      1
+    ],
+    [
+      "coins+deck",
+      1
+    ],
+    [
+      "coins+removals+board+offer+deck+removed",
+      1
+    ],
+    [
+      "coins+hp+board+deck",
+      1
+    ],
+    [
+      "coins+hp+board+deck+destroyed",
+      1
+    ]
+  ],
+  "spin_counts": [
+    [
+      10,
+      1
+    ],
+    [
+      19,
+      1
+    ],
+    [
+      25,
+      1
+    ],
+    [
+      28,
+      1
+    ],
+    [
+      30,
+      2
+    ],
+    [
+      31,
+      1
+    ],
+    [
+      32,
+      1
+    ],
+    [
+      33,
+      2
+    ],
+    [
+      36,
+      1
+    ],
+    [
+      37,
+      2
+    ],
+    [
+      38,
+      1
+    ],
+    [
+      40,
+      4
+    ],
+    [
+      41,
+      2
+    ],
+    [
+      42,
+      1
+    ],
+    [
+      43,
+      1
+    ],
+    [
+      45,
+      5
+    ],
+    [
+      47,
+      2
+    ],
+    [
+      48,
+      1
+    ],
+    [
+      50,
+      2
+    ],
+    [
+      51,
+      2
+    ],
+    [
+      52,
+      1
+    ],
+    [
+      53,
+      1
+    ],
+    [
+      54,
+      1
+    ],
+    [
+      56,
+      1
+    ],
+    [
+      57,
+      1
+    ]
+  ],
+  "first_divs": [
+    {
+      "seed": "4PXQYHYF7R",
+      "step": 117,
+      "spin": 52,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "board": [
+          [
+            "chick",
+            "toddler",
+            "gambler",
+            "pearl",
+            "dog",
+            "dog",
+            "shiny_pebble",
+            "dwarf",
+            "hex_of_destruction",
+            "silver_arrow",
+            "egg",
+            "chicken",
+            "spirit",
+            "dud",
+            "owl",
+            "dud",
+            "bartender",
+            "peach",
+            "hooligan",
+            "miner"
+          ],
+          [
+            "chick",
+            "toddler",
+            "gambler",
+            "pearl",
+            "dog",
+            "dog",
+            "shiny_pebble",
+            "dwarf",
+            "hex_of_destruction",
+            "empty",
+            "egg",
+            "chicken",
+            "spirit",
+            "dud",
+            "owl",
+            "dud",
+            "bartender",
+            "peach",
+            "hooligan",
+            "miner"
+          ]
+        ],
+        "deck": [
+          {
+            "silver_arrow": 1
+          },
+          {}
+        ],
+        "destroyed": [
+          {
+            "candy": 9,
+            "void_fruit": 2,
+            "light_bulb": 2,
+            "bubble": 4,
+            "bar_of_soap": 1,
+            "present": 2,
+            "rarity_capsule": 1,
+            "lucky_capsule": 1,
+            "hustler": 1,
+            "removal_capsule": 1,
+            "big_urn": 1,
+            "urn": 2,
+            "dud": 4,
+            "spirit": 3,
+            "essence_capsule": 2,
+            "pinata": 1,
+            "chemical_seven": 1,
+            "gambler": 1,
+            "hex_of_tedium": 1,
+            "wine": 1,
+            "void_stone": 1,
+            "hex_of_draining": 1,
+            "chicken": 1,
+            "dog": 1
+          },
+          {
+            "candy": 9,
+            "void_fruit": 2,
+            "light_bulb": 2,
+            "bubble": 4,
+            "bar_of_soap": 1,
+            "present": 2,
+            "rarity_capsule": 1,
+            "lucky_capsule": 1,
+            "hustler": 1,
+            "removal_capsule": 1,
+            "big_urn": 1,
+            "urn": 2,
+            "dud": 4,
+            "spirit": 3,
+            "essence_capsule": 2,
+            "pinata": 1,
+            "chemical_seven": 1,
+            "gambler": 1,
+            "hex_of_tedium": 1,
+            "wine": 1,
+            "void_stone": 1,
+            "hex_of_draining": 1,
+            "chicken": 1,
+            "dog": 1,
+            "silver_arrow": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "hex_of_destruction",
+        "dog",
+        "toddler",
+        "spirit",
+        "owl",
+        "gambler",
+        "pearl",
+        "bartender",
+        "dud",
+        "empty",
+        "chick",
+        "miner",
+        "silver_arrow",
+        "hooligan",
+        "dud",
+        "chicken",
+        "dwarf",
+        "peach",
+        "dog",
+        "shiny_pebble"
+      ],
+      "items": [
+        "pool_ball",
+        "dwarven_anvil",
+        "birdhouse",
+        "yellow_pepper",
+        "horseshoe",
+        "cleaning_rag_essence",
+        "purple_pepper",
+        "lucky_seven",
+        "undertaker"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "RPZGGWPXD3",
+      "step": 70,
+      "spin": 32,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "offer"
+      ],
+      "diffs": {
+        "coins": [
+          433,
+          454
+        ],
+        "board": [
+          [
+            "wolf",
+            "coal",
+            "dud",
+            "empty",
+            "empty",
+            "empty",
+            "dud",
+            "general_zaroff",
+            "matryoshka_doll_4",
+            "empty",
+            "dwarf",
+            "shiny_pebble",
+            "shiny_pebble",
+            "shiny_pebble",
+            "shiny_pebble",
+            "dud",
+            "shiny_pebble",
+            "dwarf",
+            "bubble",
+            "hex_of_destruction"
+          ],
+          [
+            "wolf",
+            "coal",
+            "dud",
+            "empty",
+            "cat",
+            "empty",
+            "anchor",
+            "general_zaroff",
+            "shiny_pebble",
+            "empty",
+            "hex_of_destruction",
+            "empty",
+            "shiny_pebble",
+            "matryoshka_doll_4",
+            "dwarf",
+            "dud",
+            "monkey",
+            "dwarf",
+            "bubble",
+            "shiny_pebble"
+          ]
+        ],
+        "offer": [
+          [
+            "witch",
+            "dove",
+            "crow"
+          ],
+          [
+            "crow",
+            "d5",
+            "witch"
+          ]
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dwarf",
+        "general_zaroff",
+        "anchor",
+        "ore",
+        "shiny_pebble",
+        "dud",
+        "wolf",
+        "dud",
+        "shiny_pebble",
+        "shiny_pebble",
+        "bubble",
+        "bubble",
+        "dud",
+        "omelette",
+        "coin",
+        "dud",
+        "bubble",
+        "monkey",
+        "cat",
+        "hex_of_destruction"
+      ],
+      "items": [
+        "dwarven_anvil",
+        "brown_pepper",
+        "egg_carton",
+        "pool_ball",
+        "pool_ball_essence",
+        "dark_humor"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "BWH46UC410",
+      "step": 105,
+      "spin": 40,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          409,
+          412
+        ],
+        "board": [
+          [
+            "shiny_pebble",
+            "amethyst",
+            "amethyst",
+            "hex_of_hoarding",
+            "hex_of_destruction",
+            "ruby",
+            "ruby",
+            "miner",
+            "bronze_arrow",
+            "dog",
+            "pearl",
+            "miner",
+            "urn",
+            "wildcard",
+            "cat",
+            "ruby",
+            "ruby",
+            "dud",
+            "ore",
+            "pufferfish"
+          ],
+          [
+            "shiny_pebble",
+            "amethyst",
+            "amethyst",
+            "hex_of_hoarding",
+            "hex_of_destruction",
+            "ruby",
+            "amethyst",
+            "miner",
+            "anchor",
+            "dog",
+            "pearl",
+            "miner",
+            "urn",
+            "wildcard",
+            "ruby",
+            "bronze_arrow",
+            "emerald",
+            "dud",
+            "spirit",
+            "d3"
+          ]
+        ],
+        "deck": [
+          {
+            "ruby": 2
+          },
+          {
+            "emerald": 1,
+            "amethyst": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dog",
+        "dog",
+        "empty",
+        "hex_of_destruction",
+        "pearl",
+        "hex_of_hoarding",
+        "ore",
+        "ruby",
+        "pearl",
+        "urn",
+        "shiny_pebble",
+        "bronze_arrow",
+        "pufferfish",
+        "miner",
+        "dud",
+        "ore",
+        "anchor",
+        "d3",
+        "amethyst",
+        "miner"
+      ],
+      "items": [
+        "pool_ball",
+        "undertaker_essence",
+        "kyle_the_kernite",
+        "x_ray_machine",
+        "mining_pick",
+        "pink_pepper",
+        "golden_carrot_essence",
+        "pool_ball_essence",
+        "shrine"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "HK7XTWRJKJ",
+      "step": 90,
+      "spin": 38,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          219,
+          215
+        ],
+        "board": [
+          [
+            "pearl",
+            "ore",
+            "bear",
+            "wine",
+            "ore",
+            "orange",
+            "peach",
+            "rabbit_fluff",
+            "bronze_arrow",
+            "hex_of_hoarding",
+            "sapphire",
+            "rabbit_fluff",
+            "dud",
+            "cat",
+            "hex_of_destruction",
+            "sapphire",
+            "dwarf",
+            "miner",
+            "chick",
+            "banana_peel"
+          ],
+          [
+            "pearl",
+            "ore",
+            "bear",
+            "wine",
+            "ore",
+            "orange",
+            "peach",
+            "rabbit_fluff",
+            "bronze_arrow",
+            "hex_of_hoarding",
+            "pearl",
+            "rabbit_fluff",
+            "dud",
+            "cat",
+            "hex_of_destruction",
+            "sapphire",
+            "dwarf",
+            "miner",
+            "chick",
+            "banana_peel"
+          ]
+        ],
+        "deck": [
+          {
+            "sapphire": 1
+          },
+          {
+            "pearl": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "honey",
+        "wine",
+        "rabbit_fluff",
+        "dwarf",
+        "peach",
+        "dud",
+        "pearl",
+        "empty",
+        "hex_of_destruction",
+        "coconut_half",
+        "rabbit_fluff",
+        "miner",
+        "hex_of_destruction",
+        "bear",
+        "bronze_arrow",
+        "banana_peel",
+        "monkey",
+        "sapphire",
+        "pearl",
+        "golem"
+      ],
+      "items": [
+        "grave_robber",
+        "pool_ball",
+        "white_pepper",
+        "rusty_gear",
+        "treasure_map_essence",
+        "coin_on_a_string",
+        "lucky_seven",
+        "birdhouse_essence",
+        "dwarven_anvil"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "J475SG5VGN",
+      "step": 91,
+      "spin": 40,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "deck_stats",
+        "removed"
+      ],
+      "diffs": {
+        "coins": [
+          279,
+          284
+        ],
+        "deck_stats": [
+          [
+            [
+              "diver",
+              1.0,
+              1.0,
+              0.0,
+              1
+            ]
+          ],
+          [
+            [
+              "diver",
+              2.0,
+              1.0,
+              0.0,
+              1
+            ]
+          ]
+        ],
+        "removed": [
+          {
+            "flower": 1,
+            "cherry": 1,
+            "pearl": 1,
+            "coin": 1,
+            "anchor": 1
+          },
+          {
+            "flower": 1,
+            "cherry": 1,
+            "pearl": 2,
+            "coin": 1,
+            "anchor": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dud",
+        "pear",
+        "d3",
+        "dud",
+        "strawberry",
+        "matryoshka_doll_5",
+        "shiny_pebble",
+        "oyster",
+        "anchor",
+        "wine",
+        "ore",
+        "hex_of_hoarding",
+        "sun",
+        "coal",
+        "hooligan",
+        "toddler",
+        "toddler",
+        "diver",
+        "bronze_arrow",
+        "hex_of_draining"
+      ],
+      "items": [
+        "kyle_the_kernite",
+        "jackolantern",
+        "lucky_cat",
+        "x_ray_machine_essence",
+        "mining_pick",
+        "white_pepper",
+        "lucky_seven",
+        "mobius_strip_essence",
+        "coffee"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "83LR5TRT9Q",
+      "step": 162,
+      "spin": 69,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "deck_stats"
+      ],
+      "diffs": {
+        "coins": [
+          1286,
+          1284
+        ],
+        "deck_stats": [
+          [
+            [
+              "pearl",
+              0.0,
+              1.0,
+              3.0,
+              1
+            ]
+          ],
+          [
+            [
+              "pearl",
+              0.0,
+              1.0,
+              0.0,
+              1
+            ]
+          ]
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "cultist",
+        "cat",
+        "cat",
+        "dud",
+        "dud",
+        "diamond",
+        "diamond",
+        "flower",
+        "hooligan",
+        "cat",
+        "archaeologist",
+        "dud",
+        "cherry",
+        "bronze_arrow",
+        "wine",
+        "eldritch_beast",
+        "monkey",
+        "bear",
+        "amethyst",
+        "spirit"
+      ],
+      "items": [
+        "pizza_the_cat",
+        "coin_on_a_string",
+        "fifth_ace",
+        "kyle_the_kernite",
+        "pool_ball",
+        "green_pepper",
+        "piggy_bank",
+        "oil_can",
+        "lunchbox",
+        "lemon"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "F1T7ZJDVZE",
+      "step": 65,
+      "spin": 28,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          294,
+          289
+        ],
+        "board": [
+          [
+            "dud",
+            "spirit",
+            "chicken",
+            "flower",
+            "dwarf",
+            "hooligan",
+            "coal",
+            "sapphire",
+            "dud",
+            "magpie",
+            "coin",
+            "diamond",
+            "bee",
+            "rabbit",
+            "moon",
+            "goldfish",
+            "bronze_arrow",
+            "dud",
+            "d3",
+            "flower"
+          ],
+          [
+            "dud",
+            "egg",
+            "chicken",
+            "flower",
+            "dwarf",
+            "hooligan",
+            "coal",
+            "sapphire",
+            "dud",
+            "magpie",
+            "coin",
+            "diamond",
+            "bee",
+            "rabbit",
+            "moon",
+            "goldfish",
+            "bronze_arrow",
+            "dud",
+            "d3",
+            "flower"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "egg": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dwarf",
+        "chick",
+        "dud",
+        "coal",
+        "bee",
+        "spirit",
+        "diamond",
+        "moon",
+        "magpie",
+        "bronze_arrow",
+        "hooligan",
+        "flower",
+        "dud",
+        "dud",
+        "sapphire",
+        "flower",
+        "spirit",
+        "goldfish",
+        "rabbit",
+        "dud"
+      ],
+      "items": [
+        "nori_the_rabbit",
+        "birdhouse",
+        "cardboard_box",
+        "lucky_seven",
+        "pool_ball"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "PFR9VKM8SB",
+      "step": 170,
+      "spin": 69,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          1200,
+          1199
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "coconut_half",
+        "dwarf",
+        "empty",
+        "emerald",
+        "cat",
+        "diamond",
+        "ruby",
+        "dog",
+        "ore",
+        "flower",
+        "dud",
+        "dud",
+        "lucky_capsule",
+        "bronze_arrow",
+        "diver",
+        "sapphire",
+        "light_bulb",
+        "flower",
+        "amethyst",
+        "ruby"
+      ],
+      "items": [
+        "egg_carton",
+        "lemon",
+        "purple_pepper",
+        "gray_pepper",
+        "x_ray_machine",
+        "chili_powder",
+        "pool_ball_essence",
+        "dishwasher",
+        "oil_can",
+        "kyle_the_kernite",
+        "fish_bowl",
+        "capsule_machine_essence",
+        "pizza_the_cat"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "EK6C3HPL6X",
+      "step": 56,
+      "spin": 25,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          195,
+          196
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "bronze_arrow",
+        "wolf",
+        "dud",
+        "rabbit_fluff",
+        "big_ore",
+        "key",
+        "banana_peel",
+        "dud",
+        "d3",
+        "lockbox",
+        "cat",
+        "coin",
+        "pearl",
+        "target",
+        "dud",
+        "wolf",
+        "coal",
+        "hex_of_draining",
+        "cherry",
+        "dud"
+      ],
+      "items": [
+        "fish_bowl",
+        "pool_ball",
+        "ricky_the_banana",
+        "quigley_the_wolf",
+        "lockpick"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "QB1E31F8XR",
+      "step": 124,
+      "spin": 50,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          424,
+          421
+        ],
+        "board": [
+          [
+            "wine",
+            "d5",
+            "cat",
+            "dud",
+            "chick",
+            "empty",
+            "egg",
+            "shiny_pebble",
+            "chicken",
+            "general_zaroff",
+            "big_urn",
+            "empty",
+            "monkey",
+            "d3",
+            "target",
+            "wolf",
+            "dud",
+            "magic_key",
+            "wine",
+            "wolf"
+          ],
+          [
+            "wine",
+            "d5",
+            "cat",
+            "dud",
+            "chick",
+            "empty",
+            "empty",
+            "shiny_pebble",
+            "chicken",
+            "general_zaroff",
+            "big_urn",
+            "empty",
+            "monkey",
+            "d3",
+            "target",
+            "wolf",
+            "dud",
+            "magic_key",
+            "wine",
+            "wolf"
+          ]
+        ],
+        "deck": [
+          {
+            "egg": 1
+          },
+          {}
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "sapphire",
+        "wine",
+        "target",
+        "shiny_pebble",
+        "cat",
+        "dud",
+        "coconut_half",
+        "d5",
+        "monkey",
+        "cat",
+        "d3",
+        "big_urn",
+        "bubble",
+        "wine",
+        "magic_key",
+        "milk",
+        "chicken",
+        "chick",
+        "general_zaroff",
+        "wolf"
+      ],
+      "items": [
+        "purple_pepper",
+        "quigley_the_wolf",
+        "green_pepper",
+        "egg_carton",
+        "chicken_coop",
+        "lucky_seven",
+        "yellow_pepper",
+        "reroll"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "RDJYP2FAKY",
+      "step": 156,
+      "spin": 66,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          907,
+          913
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "eldritch_beast",
+        "honey",
+        "spirit",
+        "spirit",
+        "rabbit",
+        "matryoshka_doll_5",
+        "hooligan",
+        "hex_of_draining",
+        "hex_of_draining",
+        "hex_of_hoarding",
+        "monkey",
+        "hex_of_draining",
+        "pearl",
+        "dud",
+        "dud",
+        "lucky_capsule",
+        "ruby",
+        "spirit",
+        "cat",
+        "beastmaster"
+      ],
+      "items": [
+        "pool_ball",
+        "time_machine",
+        "lucky_carrot",
+        "oswald_the_monkey",
+        "lucky_dice",
+        "lemon_essence",
+        "swear_jar_essence",
+        "cleaning_rag",
+        "undertaker",
+        "lucky_carrot_essence",
+        "guillotine",
+        "brown_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "Q0JFPR8XEG",
+      "step": 152,
+      "spin": 65,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          778,
+          746
+        ],
+        "board": [
+          [
+            "dwarf",
+            "d3",
+            "bronze_arrow",
+            "dud",
+            "spirit",
+            "toddler",
+            "d3",
+            "cow",
+            "general_zaroff",
+            "rabbit_fluff",
+            "empty",
+            "big_ore",
+            "empty",
+            "empty",
+            "hex_of_draining",
+            "diamond",
+            "coconut_half",
+            "dud",
+            "spirit",
+            "milk"
+          ],
+          [
+            "big_ore",
+            "spirit",
+            "dog",
+            "dud",
+            "diamond",
+            "present",
+            "dog",
+            "cow",
+            "general_zaroff",
+            "milk",
+            "beastmaster",
+            "rabbit_fluff",
+            "d3",
+            "spirit",
+            "hex_of_draining",
+            "dud",
+            "dwarf",
+            "toddler",
+            "dwarf",
+            "bronze_arrow"
+          ]
+        ],
+        "deck": [
+          {
+            "dwarf": 2
+          },
+          {
+            "beastmaster": 1,
+            "spirit": 3,
+            "milk": 1
+          }
+        ],
+        "destroyed": [
+          {
+            "chemical_seven": 4,
+            "bubble": 3,
+            "removal_capsule": 2,
+            "lockbox": 1,
+            "key": 2,
+            "rarity_capsule": 4,
+            "candy": 1,
+            "big_urn": 1,
+            "spirit": 12,
+            "item_capsule": 1,
+            "urn": 2,
+            "dud": 4,
+            "reroll_capsule": 2,
+            "milk": 6,
+            "beehive": 1,
+            "light_bulb": 2,
+            "comedian": 1,
+            "tomb": 1,
+            "treasure_chest": 1,
+            "buffing_powder": 1,
+            "cat": 2,
+            "mega_chest": 1,
+            "pirate": 1,
+            "hooligan": 1,
+            "beastmaster": 1,
+            "void_fruit": 1
+          },
+          {
+            "chemical_seven": 4,
+            "bubble": 3,
+            "removal_capsule": 2,
+            "lockbox": 1,
+            "key": 2,
+            "rarity_capsule": 4,
+            "candy": 1,
+            "big_urn": 1,
+            "spirit": 10,
+            "item_capsule": 1,
+            "urn": 2,
+            "dud": 4,
+            "reroll_capsule": 2,
+            "milk": 6,
+            "beehive": 1,
+            "light_bulb": 2,
+            "comedian": 1,
+            "tomb": 1,
+            "treasure_chest": 1,
+            "buffing_powder": 1,
+            "cat": 2,
+            "mega_chest": 1,
+            "pirate": 1,
+            "hooligan": 1,
+            "void_fruit": 1,
+            "dwarf": 2
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "hooligan",
+        "diamond",
+        "present",
+        "spirit",
+        "d3",
+        "emerald",
+        "spirit",
+        "milk",
+        "beastmaster",
+        "dog",
+        "general_zaroff",
+        "dud",
+        "dud",
+        "d3",
+        "big_ore",
+        "hex_of_draining",
+        "coconut_half",
+        "dud",
+        "bronze_arrow",
+        "rabbit_fluff"
+      ],
+      "items": [
+        "pizza_the_cat",
+        "rain_cloud",
+        "purple_pepper",
+        "gray_pepper",
+        "shrine",
+        "rusty_gear",
+        "egg_carton",
+        "x_ray_machine_essence",
+        "cursed_katana",
+        "lucky_seven"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "REYBNZRWAP",
+      "step": 130,
+      "spin": 54,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          455,
+          454
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "dog",
+        "wine",
+        "d3",
+        "dud",
+        "beehive",
+        "bear",
+        "rabbit_fluff",
+        "tomb",
+        "matryoshka_doll_5",
+        "dog",
+        "bee",
+        "ninja",
+        "beehive",
+        "d3",
+        "rabbit_fluff",
+        "rabbit",
+        "dud",
+        "d3",
+        "dwarf",
+        "pufferfish"
+      ],
+      "items": [
+        "green_pepper",
+        "pink_pepper",
+        "pool_ball",
+        "fish_bowl",
+        "capsule_machine",
+        "purple_pepper",
+        "dishwasher_essence",
+        "horseshoe",
+        "rusty_gear",
+        "guillotine",
+        "symbol_bomb_small",
+        "rusty_gear_essence",
+        "gray_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "1GFPFYQSEA",
+      "step": 104,
+      "spin": 45,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "items",
+        "destroyed",
+        "removed"
+      ],
+      "diffs": {
+        "coins": [
+          203,
+          391
+        ],
+        "board": [
+          [
+            "empty",
+            "diver",
+            "bear",
+            "beehive",
+            "dwarf",
+            "sapphire",
+            "dud",
+            "rabbit_fluff",
+            "dog",
+            "dwarf",
+            "honey",
+            "dwarf",
+            "target",
+            "pearl",
+            "lockbox",
+            "beastmaster",
+            "dwarf",
+            "gambler",
+            "big_ore",
+            "hex_of_draining"
+          ],
+          [
+            "dwarf",
+            "diver",
+            "empty",
+            "dwarf",
+            "dud",
+            "empty",
+            "sapphire",
+            "d5",
+            "dog",
+            "dwarf",
+            "honey",
+            "robin_hood",
+            "amethyst",
+            "pearl",
+            "lockbox",
+            "dud",
+            "empty",
+            "dwarf",
+            "cat",
+            "dwarf"
+          ]
+        ],
+        "deck": [
+          {
+            "wine": 1,
+            "target": 1,
+            "big_ore": 1
+          },
+          {
+            "amethyst": 1
+          }
+        ],
+        "items": [
+          [
+            [
+              "lemon_essence",
+              false,
+              1
+            ]
+          ],
+          []
+        ],
+        "destroyed": [
+          {
+            "bubble": 3,
+            "pinata": 1,
+            "candy": 7,
+            "chemical_seven": 3,
+            "milk": 1,
+            "void_stone": 2,
+            "time_capsule": 1,
+            "matryoshka_doll_1": 1,
+            "reroll_capsule": 2,
+            "removal_capsule": 1,
+            "dud": 3,
+            "matryoshka_doll_2": 1,
+            "matryoshka_doll_3": 1,
+            "present": 1,
+            "big_ore": 1
+          },
+          {
+            "bubble": 3,
+            "pinata": 1,
+            "candy": 7,
+            "chemical_seven": 3,
+            "milk": 1,
+            "void_stone": 1,
+            "time_capsule": 1,
+            "matryoshka_doll_1": 1,
+            "reroll_capsule": 2,
+            "removal_capsule": 1,
+            "dud": 3,
+            "matryoshka_doll_2": 1,
+            "matryoshka_doll_3": 1,
+            "present": 1,
+            "big_ore": 2,
+            "wine": 1,
+            "target": 1
+          }
+        ],
+        "removed": [
+          {
+            "flower": 1,
+            "cherry": 1,
+            "coin": 1,
+            "urn": 1,
+            "jellyfish": 1
+          },
+          {
+            "flower": 1,
+            "cherry": 1,
+            "coin": 1,
+            "urn": 1,
+            "jellyfish": 1,
+            "pearl": 2
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "diver",
+        "lockbox",
+        "dud",
+        "empty",
+        "dud",
+        "bronze_arrow",
+        "toddler",
+        "robin_hood",
+        "wine",
+        "d5",
+        "matryoshka_doll_4",
+        "big_ore",
+        "bear",
+        "beastmaster",
+        "jellyfish",
+        "dog",
+        "target",
+        "candy",
+        "hex_of_draining",
+        "beehive"
+      ],
+      "items": [
+        "green_pepper",
+        "dwarven_anvil",
+        "lucky_cat",
+        "black_cat",
+        "happy_hour",
+        "lemon_essence",
+        "kyle_the_kernite",
+        "jackolantern"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "MUR5AD71QJ",
+      "step": 159,
+      "spin": 66,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "removed"
+      ],
+      "diffs": {
+        "coins": [
+          557,
+          561
+        ],
+        "board": [
+          [
+            "wolf",
+            "dud",
+            "empty",
+            "diver",
+            "tomb",
+            "dud",
+            "wolf",
+            "wine",
+            "miner",
+            "rabbit",
+            "toddler",
+            "wolf",
+            "monkey",
+            "d3",
+            "cat",
+            "comedian",
+            "wine",
+            "ninja",
+            "wolf",
+            "rabbit_fluff"
+          ],
+          [
+            "wolf",
+            "dud",
+            "spirit",
+            "diver",
+            "tomb",
+            "dud",
+            "wolf",
+            "wine",
+            "miner",
+            "rabbit",
+            "toddler",
+            "wolf",
+            "monkey",
+            "d3",
+            "cat",
+            "comedian",
+            "wine",
+            "ninja",
+            "wolf",
+            "rabbit_fluff"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "spirit": 1,
+            "pearl": 1
+          }
+        ],
+        "removed": [
+          {
+            "coin": 1,
+            "flower": 1,
+            "chicken": 1,
+            "hex_of_destruction": 1,
+            "pufferfish": 1,
+            "jellyfish": 1,
+            "cherry": 1,
+            "turtle": 2,
+            "pearl": 7,
+            "crab": 1,
+            "oyster": 2,
+            "hex_of_hoarding": 1
+          },
+          {
+            "coin": 1,
+            "flower": 1,
+            "chicken": 1,
+            "hex_of_destruction": 1,
+            "pufferfish": 1,
+            "jellyfish": 1,
+            "cherry": 1,
+            "turtle": 2,
+            "pearl": 6,
+            "crab": 1,
+            "oyster": 2,
+            "hex_of_hoarding": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "tomb",
+        "oyster",
+        "dud",
+        "ninja",
+        "dud",
+        "miner",
+        "toddler",
+        "wine",
+        "wolf",
+        "wine",
+        "wolf",
+        "monkey",
+        "comedian",
+        "rabbit_fluff",
+        "wolf",
+        "bronze_arrow",
+        "rabbit",
+        "cat",
+        "wolf",
+        "diver"
+      ],
+      "items": [
+        "yellow_pepper",
+        "coin_on_a_string",
+        "pink_pepper",
+        "pizza_the_cat_essence",
+        "ritual_candle",
+        "quigley_the_wolf",
+        "protractor",
+        "gray_pepper",
+        "pool_ball",
+        "pizza_the_cat",
+        "rusty_gear",
+        "looting_glove",
+        "birdhouse",
+        "lockpick"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "7TY05BMRDZ",
+      "step": 80,
+      "spin": 37,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          241,
+          233
+        ],
+        "board": [
+          [
+            "monkey",
+            "banana_peel",
+            "owl",
+            "spirit",
+            "flower",
+            "chicken",
+            "safe",
+            "cherry",
+            "pearl",
+            "hooligan",
+            "farmer",
+            "dud",
+            "empty",
+            "empty",
+            "coin",
+            "owl",
+            "silver_arrow",
+            "owl",
+            "cat",
+            "bronze_arrow"
+          ],
+          [
+            "monkey",
+            "banana_peel",
+            "owl",
+            "empty",
+            "flower",
+            "chicken",
+            "safe",
+            "cherry",
+            "pearl",
+            "hooligan",
+            "farmer",
+            "dud",
+            "spirit",
+            "spirit",
+            "coin",
+            "owl",
+            "silver_arrow",
+            "owl",
+            "cat",
+            "bronze_arrow"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "coconut_half": 1
+          }
+        ],
+        "destroyed": [
+          {
+            "rarity_capsule": 2,
+            "banana": 1,
+            "milk": 1,
+            "time_capsule": 1,
+            "removal_capsule": 2,
+            "light_bulb": 1,
+            "lucky_capsule": 1,
+            "buffing_powder": 1,
+            "reroll_capsule": 1,
+            "dud": 2,
+            "lockbox": 1,
+            "big_urn": 1,
+            "coconut": 1,
+            "coconut_half": 2
+          },
+          {
+            "rarity_capsule": 2,
+            "banana": 1,
+            "milk": 1,
+            "time_capsule": 1,
+            "removal_capsule": 2,
+            "light_bulb": 1,
+            "lucky_capsule": 1,
+            "buffing_powder": 1,
+            "reroll_capsule": 1,
+            "dud": 2,
+            "lockbox": 1,
+            "big_urn": 1,
+            "coconut": 1,
+            "coconut_half": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dud",
+        "pearl",
+        "moon",
+        "coconut",
+        "jellyfish",
+        "owl",
+        "owl",
+        "flower",
+        "bronze_arrow",
+        "safe",
+        "owl",
+        "beer",
+        "monkey",
+        "owl",
+        "dud",
+        "cat",
+        "chicken",
+        "dud",
+        "farmer",
+        "dud"
+      ],
+      "items": [
+        "green_pepper",
+        "birdhouse",
+        "cardboard_box",
+        "pool_ball_essence",
+        "purple_pepper",
+        "lockpick",
+        "telescope_essence",
+        "ritual_candle"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "4W21N12S5A",
+      "step": 124,
+      "spin": 47,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          366,
+          365
+        ],
+        "board": [
+          [
+            "card_shark",
+            "rain",
+            "mrs_fruit",
+            "bronze_arrow",
+            "sand_dollar",
+            "big_urn",
+            "rabbit",
+            "empty",
+            "dame",
+            "bear",
+            "wine",
+            "dud",
+            "d5",
+            "diamond",
+            "wine",
+            "dud",
+            "cat",
+            "bronze_arrow",
+            "diamond",
+            "lockbox"
+          ],
+          [
+            "card_shark",
+            "rain",
+            "mrs_fruit",
+            "bronze_arrow",
+            "sand_dollar",
+            "big_urn",
+            "rabbit",
+            "orange",
+            "dame",
+            "bear",
+            "wine",
+            "dud",
+            "d5",
+            "diamond",
+            "wine",
+            "dud",
+            "cat",
+            "bronze_arrow",
+            "diamond",
+            "lockbox"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "orange": 1
+          }
+        ],
+        "destroyed": [
+          {
+            "flower": 1,
+            "pearl": 1,
+            "present": 1,
+            "key": 1,
+            "milk": 4,
+            "beer": 1,
+            "gambler": 3,
+            "candy": 1,
+            "hex_of_hoarding": 1,
+            "anchor": 1,
+            "essence_capsule": 1,
+            "lockbox": 1,
+            "cherry": 1,
+            "coconut_half": 1,
+            "sapphire": 1,
+            "dud": 3,
+            "hustler": 1,
+            "coin": 1,
+            "peach": 1,
+            "target": 1,
+            "orange": 1
+          },
+          {
+            "flower": 1,
+            "pearl": 1,
+            "present": 1,
+            "key": 1,
+            "milk": 4,
+            "beer": 1,
+            "gambler": 3,
+            "candy": 1,
+            "hex_of_hoarding": 1,
+            "anchor": 1,
+            "essence_capsule": 1,
+            "lockbox": 1,
+            "cherry": 1,
+            "coconut_half": 1,
+            "sapphire": 1,
+            "dud": 3,
+            "hustler": 1,
+            "coin": 1,
+            "peach": 1,
+            "target": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "wine",
+        "sand_dollar",
+        "dame",
+        "dud",
+        "card_shark",
+        "light_bulb",
+        "mrs_fruit",
+        "bear",
+        "big_ore",
+        "big_urn",
+        "dud",
+        "rain",
+        "seed",
+        "light_bulb",
+        "diamond",
+        "wine",
+        "diamond",
+        "dud",
+        "rabbit",
+        "bronze_arrow"
+      ],
+      "items": [
+        "swear_jar",
+        "green_pepper",
+        "pool_ball_essence",
+        "blue_pepper",
+        "fruit_basket",
+        "pool_ball",
+        "time_machine_essence",
+        "popsicle",
+        "lucky_carrot"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "1UEKH9RXWJ",
+      "step": 19,
+      "spin": 10,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "board"
+      ],
+      "diffs": {
+        "board": [
+          [
+            "pearl",
+            "dud",
+            "coin",
+            "ore",
+            "ore",
+            "shiny_pebble",
+            "miner",
+            "shiny_pebble",
+            "banana",
+            "egg",
+            "crab",
+            "shiny_pebble",
+            "cat",
+            "present",
+            "dud",
+            "crab",
+            "pearl",
+            "flower",
+            "dud",
+            "cherry"
+          ],
+          [
+            "shiny_pebble",
+            "dud",
+            "coin",
+            "ore",
+            "ore",
+            "shiny_pebble",
+            "miner",
+            "pearl",
+            "banana",
+            "egg",
+            "crab",
+            "shiny_pebble",
+            "cat",
+            "present",
+            "dud",
+            "crab",
+            "pearl",
+            "flower",
+            "dud",
+            "cherry"
+          ]
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "crab",
+        "cherry",
+        "coin",
+        "empty",
+        "flower",
+        "golem",
+        "present",
+        "shiny_pebble",
+        "pearl",
+        "banana",
+        "empty",
+        "cat",
+        "crab",
+        "empty",
+        "dud",
+        "empty",
+        "miner",
+        "dud",
+        "dud",
+        "egg"
+      ],
+      "items": [
+        "ricky_the_banana"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "NPWHYGE7UR",
+      "step": 216,
+      "spin": 87,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          1200,
+          1199
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "beastmaster",
+        "golem",
+        "sapphire",
+        "dud",
+        "hooligan",
+        "mine",
+        "flower",
+        "dud",
+        "monkey",
+        "highlander",
+        "miner",
+        "dud",
+        "archaeologist",
+        "bronze_arrow",
+        "dog",
+        "rabbit_fluff",
+        "ninja",
+        "cat",
+        "d5",
+        "wildcard"
+      ],
+      "items": [
+        "oswald_the_monkey",
+        "lucky_cat",
+        "watering_can",
+        "pizza_the_cat",
+        "rain_cloud",
+        "pool_ball",
+        "zaroffs_contract",
+        "maxwell_the_bear",
+        "happy_hour",
+        "lockpick",
+        "lucky_seven",
+        "brown_pepper",
+        "adoption_papers",
+        "piggy_bank",
+        "kyle_the_kernite",
+        "bag_of_holding_essence",
+        "devils_deal",
+        "symbol_bomb_very_big"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "XRES4Z1MNW",
+      "step": 78,
+      "spin": 36,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          142,
+          143
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dwarf",
+        "hex_of_draining",
+        "bronze_arrow",
+        "diamond",
+        "anchor",
+        "dud",
+        "empty",
+        "dog",
+        "toddler",
+        "cat",
+        "key",
+        "coin",
+        "spirit",
+        "dud",
+        "coal",
+        "hooligan",
+        "dog",
+        "target",
+        "rabbit_fluff",
+        "anchor"
+      ],
+      "items": [
+        "happy_hour",
+        "green_pepper",
+        "brown_pepper",
+        "pool_ball",
+        "nori_the_rabbit",
+        "horseshoe"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "2S98BZ0S0B",
+      "step": 115,
+      "spin": 51,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "board": [
+          [
+            "bronze_arrow",
+            "hooligan",
+            "ore",
+            "banana_peel",
+            "omelette",
+            "matryoshka_doll_4",
+            "banana_peel",
+            "ore",
+            "pirate",
+            "monkey",
+            "rabbit_fluff",
+            "bronze_arrow",
+            "ore",
+            "coal",
+            "shiny_pebble",
+            "ore",
+            "dud",
+            "rabbit_fluff",
+            "peach",
+            "miner"
+          ],
+          [
+            "bronze_arrow",
+            "hooligan",
+            "ore",
+            "banana_peel",
+            "omelette",
+            "matryoshka_doll_4",
+            "banana_peel",
+            "ore",
+            "pirate",
+            "monkey",
+            "rabbit_fluff",
+            "bronze_arrow",
+            "ore",
+            "coal",
+            "pearl",
+            "ore",
+            "dud",
+            "rabbit_fluff",
+            "peach",
+            "miner"
+          ]
+        ],
+        "deck": [
+          {
+            "shiny_pebble": 1
+          },
+          {
+            "pearl": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "miner",
+        "empty",
+        "pirate",
+        "beer",
+        "hooligan",
+        "banana_peel",
+        "golem",
+        "rabbit_fluff",
+        "banana_peel",
+        "bronze_arrow",
+        "peach",
+        "empty",
+        "omelette",
+        "empty",
+        "matryoshka_doll_4",
+        "coal",
+        "dud",
+        "rabbit_fluff",
+        "bronze_arrow",
+        "monkey"
+      ],
+      "items": [
+        "lockpick",
+        "black_pepper",
+        "white_pepper",
+        "pool_ball",
+        "pool_ball_essence",
+        "fish_bowl",
+        "tax_evasion",
+        "dwarven_anvil_essence",
+        "ricky_the_banana",
+        "symbol_bomb_very_big_essence",
+        "oswald_the_monkey"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "0AW6B6LZHB",
+      "step": 116,
+      "spin": 48,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          260,
+          259
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "toddler",
+        "miner",
+        "pearl",
+        "chicken",
+        "orange",
+        "dud",
+        "sapphire",
+        "wine",
+        "chick",
+        "toddler",
+        "sapphire",
+        "chicken",
+        "big_ore",
+        "dud",
+        "martini",
+        "diamond",
+        "bar_of_soap",
+        "chicken",
+        "shiny_pebble",
+        "dud"
+      ],
+      "items": [
+        "frying_pan",
+        "purple_pepper",
+        "birdhouse",
+        "cleaning_rag",
+        "lucky_seven",
+        "rusty_gear",
+        "dishwasher",
+        "egg_carton"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "NYY9XU2SBE",
+      "step": 132,
+      "spin": 57,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          452,
+          508
+        ],
+        "board": [
+          [
+            "coin",
+            "miner",
+            "dwarf",
+            "dud",
+            "dwarf",
+            "pearl",
+            "golden_egg",
+            "dud",
+            "anchor",
+            "dud",
+            "tomb",
+            "dwarf",
+            "shiny_pebble",
+            "candy",
+            "candy",
+            "d5",
+            "dog",
+            "banana_peel",
+            "general_zaroff",
+            "urn"
+          ],
+          [
+            "diamond",
+            "dwarf",
+            "dwarf",
+            "dud",
+            "candy",
+            "pearl",
+            "coin",
+            "dwarf",
+            "anchor",
+            "dud",
+            "tomb",
+            "dwarf",
+            "empty",
+            "banana_peel",
+            "candy",
+            "diamond",
+            "dud",
+            "shiny_pebble",
+            "general_zaroff",
+            "empty"
+          ]
+        ],
+        "deck": [
+          {
+            "dwarf": 1,
+            "miner": 1
+          },
+          {}
+        ],
+        "destroyed": [
+          {
+            "void_fruit": 2,
+            "time_capsule": 1,
+            "reroll_capsule": 1,
+            "present": 1,
+            "bubble": 2,
+            "ore": 2,
+            "chemical_seven": 2,
+            "buffing_powder": 1,
+            "void_stone": 1,
+            "lucky_capsule": 1,
+            "pinata": 1,
+            "candy": 5,
+            "dwarf": 9,
+            "dud": 3,
+            "toddler": 3,
+            "beer": 1,
+            "billionaire": 1,
+            "light_bulb": 1,
+            "gambler": 1
+          },
+          {
+            "void_fruit": 2,
+            "time_capsule": 1,
+            "reroll_capsule": 1,
+            "present": 1,
+            "bubble": 2,
+            "ore": 2,
+            "chemical_seven": 2,
+            "buffing_powder": 1,
+            "void_stone": 1,
+            "lucky_capsule": 1,
+            "pinata": 1,
+            "candy": 5,
+            "dwarf": 10,
+            "dud": 3,
+            "toddler": 3,
+            "beer": 1,
+            "billionaire": 1,
+            "light_bulb": 1,
+            "gambler": 1,
+            "miner": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "pearl",
+        "shiny_pebble",
+        "golden_egg",
+        "banana_peel",
+        "tomb",
+        "monkey",
+        "dud",
+        "diamond",
+        "urn",
+        "bronze_arrow",
+        "dud",
+        "dud",
+        "banana_peel",
+        "candy",
+        "anchor",
+        "dwarf",
+        "dwarf",
+        "diamond",
+        "d5",
+        "candy"
+      ],
+      "items": [
+        "ricky_the_banana",
+        "dwarven_anvil",
+        "time_machine_essence",
+        "green_pepper",
+        "lucky_seven",
+        "jackolantern",
+        "popsicle_essence",
+        "piggy_bank",
+        "cardboard_box",
+        "bowling_ball_essence"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "EK0UDWSRW2",
+      "step": 200,
+      "spin": 84,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          1396,
+          1386
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "pirate",
+        "wine",
+        "flower",
+        "eldritch_beast",
+        "wolf",
+        "dud",
+        "comedian",
+        "light_bulb",
+        "emerald",
+        "bear",
+        "rabbit_fluff",
+        "martini",
+        "wine",
+        "d3",
+        "wine",
+        "bounty_hunter",
+        "owl",
+        "eldritch_beast",
+        "sapphire",
+        "cat"
+      ],
+      "items": [
+        "pizza_the_cat",
+        "lucky_cat",
+        "dwarven_anvil",
+        "happy_hour_essence",
+        "yellow_pepper",
+        "maxwell_the_bear",
+        "lucky_seven",
+        "coin_on_a_string",
+        "dark_humor",
+        "cleaning_rag",
+        "brown_pepper",
+        "bowling_ball"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "L41GCLHBTN",
+      "step": 111,
+      "spin": 45,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          165,
+          175
+        ],
+        "deck": [
+          {
+            "milk": 1
+          },
+          {}
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "rabbit_fluff",
+        "cat",
+        "pufferfish",
+        "monkey",
+        "hex_of_draining",
+        "cow",
+        "dud",
+        "toddler",
+        "silver_arrow",
+        "cat",
+        "empty",
+        "diamond",
+        "diamond",
+        "miner",
+        "target",
+        "dud",
+        "mega_chest",
+        "honey",
+        "d3",
+        "hex_of_draining"
+      ],
+      "items": [
+        "cyan_pepper",
+        "pool_ball",
+        "grave_robber",
+        "green_pepper",
+        "lucky_seven",
+        "dwarven_anvil",
+        "lucky_cat",
+        "piggy_bank_essence",
+        "treasure_map_essence",
+        "pizza_the_cat",
+        "void_party"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "6UXALN0KMK",
+      "step": 221,
+      "spin": 91,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "hp"
+      ],
+      "diffs": {
+        "coins": [
+          293,
+          290
+        ],
+        "hp": [
+          1332,
+          1335
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "comedian",
+        "anchor",
+        "candy",
+        "candy",
+        "candy",
+        "dud",
+        "general_zaroff",
+        "d3",
+        "d3",
+        "light_bulb",
+        "cat",
+        "toddler",
+        "toddler",
+        "diamond",
+        "candy",
+        "mrs_fruit",
+        "sapphire",
+        "bronze_arrow",
+        "sapphire",
+        "robin_hood"
+      ],
+      "items": [
+        "jackolantern",
+        "pizza_the_cat",
+        "fish_bowl",
+        "pool_ball",
+        "cyan_pepper",
+        "black_pepper",
+        "yellow_pepper",
+        "horseshoe",
+        "green_pepper",
+        "pink_pepper",
+        "purple_pepper",
+        "white_pepper",
+        "lucky_seven",
+        "clear_sky_essence",
+        "piggy_bank"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "G0FW5J2EYP",
+      "step": 108,
+      "spin": 45,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          331,
+          333
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "toddler",
+        "urn",
+        "omelette",
+        "diamond",
+        "empty",
+        "empty",
+        "matryoshka_doll_3",
+        "empty",
+        "empty",
+        "empty",
+        "diamond",
+        "empty",
+        "coal",
+        "matryoshka_doll_4",
+        "dud",
+        "jellyfish",
+        "candy",
+        "ore",
+        "empty",
+        "dud"
+      ],
+      "items": [
+        "jackolantern",
+        "kyle_the_kernite",
+        "brown_pepper",
+        "lucky_seven",
+        "x_ray_machine_essence",
+        "coin_on_a_string",
+        "fish_bowl",
+        "pool_ball",
+        "fifth_ace",
+        "recycling"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "NWDNBMDU3E",
+      "step": 165,
+      "spin": 72,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          351,
+          348
+        ],
+        "board": [
+          [
+            "diamond",
+            "diver",
+            "dud",
+            "diamond",
+            "diamond",
+            "rabbit_fluff",
+            "tomb",
+            "miner",
+            "coin",
+            "rabbit_fluff",
+            "diamond",
+            "pearl",
+            "d3",
+            "highlander",
+            "farmer",
+            "dog",
+            "dud",
+            "cat",
+            "diamond",
+            "rabbit"
+          ],
+          [
+            "diamond",
+            "diver",
+            "dud",
+            "diamond",
+            "diamond",
+            "empty",
+            "tomb",
+            "miner",
+            "coin",
+            "rabbit_fluff",
+            "diamond",
+            "pearl",
+            "d3",
+            "highlander",
+            "farmer",
+            "dog",
+            "dud",
+            "cat",
+            "diamond",
+            "rabbit"
+          ]
+        ],
+        "deck": [
+          {
+            "rabbit_fluff": 1
+          },
+          {}
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "diamond",
+        "diamond",
+        "diamond",
+        "highlander",
+        "rabbit",
+        "dud",
+        "cat",
+        "turtle",
+        "d3",
+        "pearl",
+        "empty",
+        "farmer",
+        "dog",
+        "diamond",
+        "dud",
+        "miner",
+        "archaeologist",
+        "diamond",
+        "tomb",
+        "rabbit_fluff"
+      ],
+      "items": [
+        "green_pepper",
+        "checkered_flag",
+        "pool_ball",
+        "pool_ball_essence",
+        "devils_deal",
+        "blue_pepper",
+        "fish_bowl_essence",
+        "triple_coins",
+        "symbol_bomb_quantum",
+        "shedding_season",
+        "kyle_the_kernite_essence",
+        "tax_evasion",
+        "nori_the_rabbit",
+        "chili_powder_essence",
+        "happy_hour"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "403HJ1DZDW",
+      "step": 125,
+      "spin": 51,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          775,
+          768
+        ],
+        "board": [
+          [
+            "pearl",
+            "hex_of_draining",
+            "dud",
+            "hooligan",
+            "bronze_arrow",
+            "hex_of_hoarding",
+            "cat",
+            "dwarf",
+            "ruby",
+            "spirit",
+            "diamond",
+            "shiny_pebble",
+            "coal",
+            "golden_egg",
+            "dwarf",
+            "amethyst",
+            "diamond",
+            "rabbit_fluff",
+            "dud",
+            "emerald"
+          ],
+          [
+            "pearl",
+            "hex_of_draining",
+            "dud",
+            "hooligan",
+            "bronze_arrow",
+            "hex_of_hoarding",
+            "cat",
+            "dwarf",
+            "ruby",
+            "emerald",
+            "diamond",
+            "shiny_pebble",
+            "coal",
+            "golden_egg",
+            "dwarf",
+            "amethyst",
+            "diamond",
+            "rabbit_fluff",
+            "dud",
+            "big_urn"
+          ]
+        ],
+        "deck": [
+          {
+            "spirit": 2
+          },
+          {
+            "big_urn": 1
+          }
+        ],
+        "destroyed": [
+          {
+            "hustler": 2,
+            "beer": 1,
+            "lockbox": 1,
+            "key": 1,
+            "item_capsule": 4,
+            "bubble": 1,
+            "void_stone": 2,
+            "target": 2,
+            "removal_capsule": 2,
+            "time_capsule": 2,
+            "light_bulb": 1,
+            "void_fruit": 1,
+            "candy": 9,
+            "dud": 4,
+            "ore": 1,
+            "pinata": 1,
+            "urn": 1,
+            "rarity_capsule": 1,
+            "spirit": 1,
+            "wine": 1,
+            "big_ore": 1,
+            "big_urn": 1
+          },
+          {
+            "hustler": 2,
+            "beer": 1,
+            "lockbox": 1,
+            "key": 1,
+            "item_capsule": 4,
+            "bubble": 1,
+            "void_stone": 2,
+            "target": 2,
+            "removal_capsule": 2,
+            "time_capsule": 2,
+            "light_bulb": 1,
+            "void_fruit": 1,
+            "candy": 9,
+            "dud": 4,
+            "ore": 1,
+            "pinata": 1,
+            "urn": 1,
+            "rarity_capsule": 1,
+            "spirit": 1,
+            "wine": 1,
+            "big_ore": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "dwarf",
+        "item_capsule",
+        "hex_of_draining",
+        "hex_of_hoarding",
+        "shiny_pebble",
+        "cat",
+        "amethyst",
+        "diamond",
+        "empty",
+        "dwarf",
+        "bronze_arrow",
+        "big_ore",
+        "hooligan",
+        "bronze_arrow",
+        "pearl",
+        "diamond",
+        "coal",
+        "rabbit_fluff",
+        "dud",
+        "big_urn"
+      ],
+      "items": [
+        "jackolantern",
+        "dwarven_anvil",
+        "pool_ball",
+        "black_pepper",
+        "gray_pepper",
+        "treasure_map_essence",
+        "coin_on_a_string",
+        "x_ray_machine",
+        "green_pepper",
+        "pink_pepper",
+        "frozen_pizza",
+        "swear_jar"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "S1H8UCXSWB",
+      "step": 163,
+      "spin": 71,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          788,
+          787
+        ],
+        "board": [
+          [
+            "shiny_pebble",
+            "ore",
+            "dove",
+            "hustler",
+            "hooligan",
+            "urn",
+            "ore",
+            "coconut_half",
+            "miner",
+            "sapphire",
+            "ore",
+            "ore",
+            "wine",
+            "empty",
+            "moon",
+            "shiny_pebble",
+            "ore",
+            "monkey",
+            "big_ore",
+            "d3"
+          ],
+          [
+            "shiny_pebble",
+            "ore",
+            "dove",
+            "hustler",
+            "hooligan",
+            "urn",
+            "ore",
+            "coconut_half",
+            "miner",
+            "void_stone",
+            "ore",
+            "ore",
+            "wine",
+            "empty",
+            "moon",
+            "shiny_pebble",
+            "ore",
+            "monkey",
+            "big_ore",
+            "d3"
+          ]
+        ],
+        "deck": [
+          {
+            "sapphire": 1
+          },
+          {
+            "void_stone": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "shiny_pebble",
+        "urn",
+        "diamond",
+        "hooligan",
+        "wine",
+        "shiny_pebble",
+        "shiny_pebble",
+        "d3",
+        "big_ore",
+        "ore",
+        "diver",
+        "miner",
+        "hooligan",
+        "dud",
+        "ore",
+        "ore",
+        "dove",
+        "moon",
+        "dud",
+        "ore"
+      ],
+      "items": [
+        "pool_ball",
+        "white_pepper",
+        "shrine",
+        "brown_pepper",
+        "lucky_seven",
+        "cardboard_box",
+        "capsule_machine",
+        "green_pepper",
+        "kyle_the_kernite",
+        "quigley_the_wolf"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "N2Y7FBYPZQ",
+      "step": 72,
+      "spin": 33,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck_stats"
+      ],
+      "diffs": {
+        "coins": [
+          340,
+          339
+        ],
+        "board": [
+          [
+            "rabbit",
+            "diver",
+            "dud",
+            "dwarf",
+            "miner",
+            "dame",
+            "target",
+            "empty",
+            "matryoshka_doll_4",
+            "dud",
+            "hex_of_hoarding",
+            "pearl",
+            "rabbit_fluff",
+            "empty",
+            "mrs_fruit",
+            "key",
+            "wolf",
+            "rabbit_fluff",
+            "empty",
+            "dud"
+          ],
+          [
+            "rabbit",
+            "diver",
+            "dud",
+            "dwarf",
+            "miner",
+            "dame",
+            "target",
+            "empty",
+            "matryoshka_doll_4",
+            "dud",
+            "hex_of_hoarding",
+            "empty",
+            "rabbit_fluff",
+            "empty",
+            "mrs_fruit",
+            "key",
+            "wolf",
+            "rabbit_fluff",
+            "pearl",
+            "dud"
+          ]
+        ],
+        "deck_stats": [
+          [
+            [
+              "diver",
+              2.0,
+              1.0,
+              0.0,
+              1
+            ]
+          ],
+          [
+            [
+              "diver",
+              3.0,
+              1.0,
+              0.0,
+              1
+            ]
+          ]
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "magic_key",
+        "rabbit_fluff",
+        "dud",
+        "dud",
+        "matryoshka_doll_4",
+        "rabbit",
+        "flower",
+        "dud",
+        "dud",
+        "dame",
+        "dud",
+        "miner",
+        "lockbox",
+        "bee",
+        "oyster",
+        "diver",
+        "hex_of_hoarding",
+        "wolf",
+        "coin",
+        "mrs_fruit"
+      ],
+      "items": [
+        "purple_pepper",
+        "green_pepper",
+        "devils_deal",
+        "oswald_the_monkey",
+        "lucky_seven",
+        "nori_the_rabbit"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "4GX9W5NDQK",
+      "step": 167,
+      "spin": 73,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          718,
+          735
+        ],
+        "board": [
+          [
+            "bee",
+            "dud",
+            "honey",
+            "honey",
+            "beehive",
+            "mrs_fruit",
+            "moon",
+            "bee",
+            "bee",
+            "gambler",
+            "comedian",
+            "comedian",
+            "empty",
+            "golden_egg",
+            "wolf",
+            "ruby",
+            "wolf",
+            "wolf",
+            "miner",
+            "beehive"
+          ],
+          [
+            "bee",
+            "dud",
+            "honey",
+            "honey",
+            "beehive",
+            "mrs_fruit",
+            "moon",
+            "bee",
+            "bee",
+            "gambler",
+            "comedian",
+            "comedian",
+            "honey",
+            "golden_egg",
+            "wolf",
+            "ruby",
+            "wolf",
+            "wolf",
+            "miner",
+            "beehive"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "honey": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "gambler",
+        "mrs_fruit",
+        "moon",
+        "beehive",
+        "golden_egg",
+        "dog",
+        "bee",
+        "rabbit",
+        "bee",
+        "dud",
+        "dog",
+        "comedian",
+        "honey",
+        "beehive",
+        "ruby",
+        "dog",
+        "miner",
+        "dud",
+        "toddler",
+        "flower"
+      ],
+      "items": [
+        "brown_pepper",
+        "pool_ball",
+        "purple_pepper",
+        "green_pepper",
+        "lefty_the_rabbit_essence",
+        "mining_pick",
+        "lucky_seven",
+        "dark_humor",
+        "looting_glove",
+        "horseshoe",
+        "compost_heap_essence",
+        "symbol_bomb_small",
+        "cleaning_rag",
+        "oil_can"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "45MFCCAGGB",
+      "step": 211,
+      "spin": 89,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          1390,
+          1421
+        ],
+        "board": [
+          [
+            "dove",
+            "diver",
+            "hex_of_draining",
+            "rabbit",
+            "shiny_pebble",
+            "empty",
+            "wolf",
+            "hooligan",
+            "safe",
+            "hex_of_draining",
+            "empty",
+            "d5",
+            "empty",
+            "emerald",
+            "toddler",
+            "empty",
+            "archaeologist",
+            "wolf",
+            "dame",
+            "dwarf"
+          ],
+          [
+            "dove",
+            "diver",
+            "hex_of_draining",
+            "rabbit",
+            "shiny_pebble",
+            "empty",
+            "wolf",
+            "hooligan",
+            "empty",
+            "hex_of_draining",
+            "empty",
+            "d5",
+            "empty",
+            "emerald",
+            "toddler",
+            "empty",
+            "archaeologist",
+            "wolf",
+            "dame",
+            "dwarf"
+          ]
+        ],
+        "deck": [
+          {
+            "safe": 1
+          },
+          {}
+        ],
+        "destroyed": [
+          {
+            "present": 4,
+            "cherry": 1,
+            "candy": 1,
+            "chemical_seven": 2,
+            "rarity_capsule": 1,
+            "lockbox": 2,
+            "goose": 1,
+            "light_bulb": 1,
+            "golden_egg": 1,
+            "gambler": 2,
+            "bee": 2,
+            "hooligan": 1,
+            "reroll_capsule": 3,
+            "target": 2,
+            "honey": 1,
+            "milk": 1,
+            "safe": 3,
+            "dud": 6,
+            "buffing_powder": 1,
+            "ore": 9,
+            "diamond": 1,
+            "void_fruit": 2,
+            "pearl": 2,
+            "bubble": 9,
+            "bar_of_soap": 3,
+            "essence_capsule": 2,
+            "spirit": 6,
+            "tomb": 1,
+            "shiny_pebble": 4,
+            "urn": 1,
+            "lucky_capsule": 1,
+            "item_capsule": 1,
+            "golem": 1,
+            "wine": 1,
+            "hustler": 1,
+            "beer": 2
+          },
+          {
+            "present": 4,
+            "cherry": 1,
+            "candy": 1,
+            "chemical_seven": 2,
+            "rarity_capsule": 1,
+            "lockbox": 2,
+            "goose": 1,
+            "light_bulb": 1,
+            "golden_egg": 1,
+            "gambler": 2,
+            "bee": 2,
+            "hooligan": 1,
+            "reroll_capsule": 3,
+            "target": 2,
+            "honey": 1,
+            "milk": 1,
+            "safe": 4,
+            "dud": 6,
+            "buffing_powder": 1,
+            "ore": 9,
+            "diamond": 1,
+            "void_fruit": 2,
+            "pearl": 2,
+            "bubble": 9,
+            "bar_of_soap": 3,
+            "essence_capsule": 2,
+            "spirit": 6,
+            "tomb": 1,
+            "shiny_pebble": 4,
+            "urn": 1,
+            "lucky_capsule": 1,
+            "item_capsule": 1,
+            "golem": 1,
+            "wine": 1,
+            "hustler": 1,
+            "beer": 2
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "hooligan",
+        "archaeologist",
+        "wildcard",
+        "wolf",
+        "hex_of_draining",
+        "dwarf",
+        "safe",
+        "diver",
+        "dud",
+        "golden_arrow",
+        "empty",
+        "emerald",
+        "wolf",
+        "shiny_pebble",
+        "hex_of_draining",
+        "emerald",
+        "wine",
+        "toddler",
+        "dud",
+        "dud"
+      ],
+      "items": [
+        "quigley_the_wolf",
+        "brown_pepper",
+        "lucky_seven",
+        "lockpick",
+        "yellow_pepper",
+        "black_pepper",
+        "jackolantern_essence",
+        "jackolantern",
+        "happy_hour",
+        "dwarven_anvil",
+        "oswald_the_monkey",
+        "green_pepper",
+        "pool_ball"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "541PT5UD29",
+      "step": 137,
+      "spin": 53,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck_stats"
+      ],
+      "diffs": {
+        "coins": [
+          125,
+          103
+        ],
+        "board": [
+          [
+            "comedian",
+            "dwarf",
+            "silver_arrow",
+            "toddler",
+            "dud",
+            "hooligan",
+            "dwarf",
+            "dwarf",
+            "dwarf",
+            "empty",
+            "wolf",
+            "diamond",
+            "dwarf",
+            "rabbit_fluff",
+            "d5",
+            "spirit",
+            "wolf",
+            "owl",
+            "comedian",
+            "pearl"
+          ],
+          [
+            "dwarf",
+            "spirit",
+            "light_bulb",
+            "wolf",
+            "dwarf",
+            "dwarf",
+            "pearl",
+            "dud",
+            "dwarf",
+            "empty",
+            "wolf",
+            "dud",
+            "wolf",
+            "rabbit_fluff",
+            "dwarf",
+            "silver_arrow",
+            "miner",
+            "owl",
+            "comedian",
+            "toddler"
+          ]
+        ],
+        "deck_stats": [
+          [
+            [
+              "light_bulb",
+              0.0,
+              1.0,
+              2.0,
+              1
+            ]
+          ],
+          [
+            [
+              "light_bulb",
+              0.0,
+              1.0,
+              3.0,
+              1
+            ]
+          ]
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "spirit",
+        "dud",
+        "dwarf",
+        "wolf",
+        "monkey",
+        "owl",
+        "d5",
+        "silver_arrow",
+        "wolf",
+        "diamond",
+        "comedian",
+        "hooligan",
+        "dwarf",
+        "miner",
+        "dud",
+        "pearl",
+        "dwarf",
+        "pearl",
+        "wolf",
+        "comedian"
+      ],
+      "items": [
+        "quigley_the_wolf",
+        "dwarven_anvil",
+        "lucky_cat",
+        "yellow_pepper",
+        "cyan_pepper_essence",
+        "pool_ball",
+        "anthropology_degree",
+        "black_pepper_essence"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "R5V1AR8Z0G",
+      "step": 157,
+      "spin": 64,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "removals",
+        "board",
+        "offer",
+        "deck",
+        "removed"
+      ],
+      "diffs": {
+        "coins": [
+          281,
+          280
+        ],
+        "removals": [
+          0,
+          1
+        ],
+        "board": [
+          [
+            "banana",
+            "ore",
+            "dud",
+            "dud",
+            "ore",
+            "anchor",
+            "banana_peel",
+            "banana_peel",
+            "bear",
+            "empty",
+            "ore",
+            "wine",
+            "diver",
+            "wildcard",
+            "archaeologist",
+            "joker",
+            "ore",
+            "toddler",
+            "rabbit_fluff",
+            "dame"
+          ],
+          [
+            "banana",
+            "ore",
+            "banana_peel",
+            "dud",
+            "ore",
+            "anchor",
+            "empty",
+            "banana_peel",
+            "bear",
+            "empty",
+            "ore",
+            "wine",
+            "diver",
+            "wildcard",
+            "archaeologist",
+            "pearl",
+            "ore",
+            "toddler",
+            "joker",
+            "dame"
+          ]
+        ],
+        "offer": [
+          [
+            "wolf",
+            "time_capsule",
+            "hearts"
+          ],
+          [
+            "cultist",
+            "time_capsule",
+            "wolf"
+          ]
+        ],
+        "deck": [
+          {
+            "jellyfish": 1
+          },
+          {}
+        ],
+        "removed": [
+          {
+            "cherry": 1,
+            "coin": 3,
+            "flower": 1,
+            "bee": 1,
+            "urn": 1,
+            "miner": 1,
+            "coconut_half": 1,
+            "cat": 1,
+            "oyster": 1,
+            "pearl": 1
+          },
+          {
+            "cherry": 1,
+            "coin": 3,
+            "flower": 1,
+            "bee": 1,
+            "urn": 1,
+            "miner": 1,
+            "coconut_half": 1,
+            "cat": 1,
+            "oyster": 1,
+            "pearl": 1,
+            "jellyfish": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "archaeologist",
+        "banana_peel",
+        "ore",
+        "ore",
+        "banana",
+        "anchor",
+        "jellyfish",
+        "dame",
+        "diver",
+        "hooligan",
+        "hex_of_hoarding",
+        "rabbit_fluff",
+        "ore",
+        "dud",
+        "banana_peel",
+        "ore",
+        "joker",
+        "toddler",
+        "dud",
+        "banana_peel"
+      ],
+      "items": [
+        "jackolantern",
+        "ricky_the_banana",
+        "lucky_cat",
+        "coin_on_a_string_essence",
+        "green_pepper",
+        "happy_hour",
+        "horseshoe",
+        "white_pepper",
+        "lucky_seven",
+        "fruit_basket",
+        "mining_pick"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "J2D2B079PX",
+      "step": 217,
+      "spin": 92,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "hp"
+      ],
+      "diffs": {
+        "coins": [
+          857,
+          877
+        ],
+        "hp": [
+          1291,
+          1271
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "silver_arrow",
+        "witch",
+        "banana_peel",
+        "dud",
+        "pearl",
+        "silver_arrow",
+        "hex_of_draining",
+        "dud",
+        "diamond",
+        "cat",
+        "lockbox",
+        "golden_egg",
+        "witch",
+        "diamond",
+        "monkey",
+        "diamond",
+        "diamond",
+        "comedian",
+        "hooligan",
+        "toddler"
+      ],
+      "items": [
+        "yellow_pepper",
+        "ritual_candle",
+        "cyan_pepper",
+        "white_pepper",
+        "pink_pepper",
+        "lucky_seven",
+        "time_machine_essence",
+        "lemon",
+        "grave_robber",
+        "lint_roller_essence",
+        "blue_pepper",
+        "four_leaf_clover",
+        "lockpick",
+        "pool_ball_essence",
+        "oswald_the_monkey",
+        "symbol_bomb_big",
+        "horseshoe_essence",
+        "symbol_bomb_small_essence",
+        "black_cat"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "AQG7MA3EHW",
+      "step": 76,
+      "spin": 33,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          279,
+          273
+        ],
+        "board": [
+          [
+            "crab",
+            "coconut_half",
+            "dud",
+            "treasure_chest",
+            "anchor",
+            "gambler",
+            "rabbit",
+            "coin",
+            "d3",
+            "crab",
+            "pearl",
+            "dud",
+            "dud",
+            "coal",
+            "rabbit",
+            "matryoshka_doll_3",
+            "joker",
+            "dud",
+            "mrs_fruit",
+            "empty"
+          ],
+          [
+            "crab",
+            "coconut_half",
+            "dud",
+            "treasure_chest",
+            "anchor",
+            "gambler",
+            "rabbit",
+            "coin",
+            "d3",
+            "crab",
+            "pearl",
+            "dud",
+            "dud",
+            "coal",
+            "rabbit",
+            "coconut_half",
+            "joker",
+            "dud",
+            "mrs_fruit",
+            "matryoshka_doll_3"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "coconut_half": 1
+          }
+        ],
+        "destroyed": [
+          {
+            "rarity_capsule": 1,
+            "cherry": 1,
+            "coconut_half": 4,
+            "bubble": 1,
+            "removal_capsule": 1,
+            "tedium_capsule": 1,
+            "coconut": 2,
+            "lockbox": 1,
+            "key": 1,
+            "light_bulb": 1,
+            "reroll_capsule": 1,
+            "matryoshka_doll_1": 1,
+            "void_fruit": 1,
+            "matryoshka_doll_2": 1,
+            "dud": 1
+          },
+          {
+            "rarity_capsule": 1,
+            "cherry": 1,
+            "coconut_half": 3,
+            "bubble": 1,
+            "removal_capsule": 1,
+            "tedium_capsule": 1,
+            "coconut": 2,
+            "lockbox": 1,
+            "key": 1,
+            "light_bulb": 1,
+            "reroll_capsule": 1,
+            "matryoshka_doll_1": 1,
+            "void_fruit": 1,
+            "matryoshka_doll_2": 1,
+            "dud": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "ninja",
+        "d3",
+        "gambler",
+        "dud",
+        "dud",
+        "dog",
+        "dud",
+        "coin",
+        "matryoshka_doll_2",
+        "crab",
+        "coal",
+        "joker",
+        "crab",
+        "rabbit",
+        "coal",
+        "coconut",
+        "dud",
+        "dud",
+        "rabbit",
+        "coal"
+      ],
+      "items": [
+        "nori_the_rabbit",
+        "brown_pepper",
+        "gray_pepper",
+        "lemon_essence",
+        "fish_bowl",
+        "black_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "J6FLWYL4MK",
+      "step": 217,
+      "spin": 94,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "hp"
+      ],
+      "diffs": {
+        "coins": [
+          1150,
+          1152
+        ],
+        "hp": [
+          1104,
+          1102
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "goose",
+        "eldritch_beast",
+        "matryoshka_doll_5",
+        "monkey",
+        "golden_egg",
+        "dud",
+        "cat",
+        "wolf",
+        "honey",
+        "cat",
+        "hooligan",
+        "dwarf",
+        "golden_egg",
+        "moon",
+        "hex_of_tedium",
+        "honey",
+        "dud",
+        "cat",
+        "pearl",
+        "honey"
+      ],
+      "items": [
+        "oswald_the_monkey",
+        "quigley_the_wolf",
+        "egg_carton",
+        "flush",
+        "gray_pepper",
+        "chicken_coop",
+        "copycat",
+        "birdhouse",
+        "zaroffs_contract_essence",
+        "looting_glove",
+        "symbol_bomb_big",
+        "maxwell_the_bear_essence",
+        "rusty_gear",
+        "x_ray_machine_essence",
+        "symbol_bomb_quantum",
+        "swear_jar"
+      ],
+      "fine_prints": [
+        {
+          "num": 4,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 27,
+          "target": "watermelon",
+          "pending": false
+        },
+        {
+          "num": 23,
+          "target": null,
+          "pending": false
+        }
+      ]
+    },
+    {
+      "seed": "ZT4F7X0KU9",
+      "step": 69,
+      "spin": 31,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          130,
+          132
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "wine",
+        "coal",
+        "coal",
+        "diamond",
+        "big_urn",
+        "dud",
+        "rabbit",
+        "chef",
+        "cherry",
+        "monkey",
+        "dud",
+        "matryoshka_doll_1",
+        "d3",
+        "cat",
+        "toddler",
+        "urn",
+        "pearl",
+        "dud",
+        "anchor",
+        "hex_of_destruction"
+      ],
+      "items": [
+        "swear_jar",
+        "brown_pepper",
+        "red_suits",
+        "ricky_the_banana",
+        "coin_on_a_string_essence",
+        "oswald_the_monkey",
+        "void_party"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "PYDLD68HFV",
+      "step": 212,
+      "spin": 70,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          89,
+          86
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "owl",
+        "eldritch_beast",
+        "ore",
+        "golden_egg",
+        "d5",
+        "ore",
+        "ruby",
+        "matryoshka_doll_5",
+        "dud",
+        "ore",
+        "egg",
+        "bronze_arrow",
+        "ore",
+        "ore",
+        "ore",
+        "apple",
+        "ore",
+        "dud",
+        "owl",
+        "hex_of_draining"
+      ],
+      "items": [
+        "dwarven_anvil",
+        "birdhouse",
+        "lime_pepper",
+        "yellow_pepper",
+        "swapping_device",
+        "ricky_the_banana",
+        "time_machine",
+        "fruit_basket_essence",
+        "purple_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "3PXSBD41K0",
+      "step": 142,
+      "spin": 56,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          328,
+          327
+        ],
+        "board": [
+          [
+            "cat",
+            "mine",
+            "joker",
+            "pearl",
+            "candy",
+            "d3",
+            "miner",
+            "dwarf",
+            "hex_of_hoarding",
+            "pearl",
+            "sapphire",
+            "bronze_arrow",
+            "monkey",
+            "ninja",
+            "dud",
+            "empty",
+            "toddler",
+            "dud",
+            "billionaire",
+            "diamond"
+          ],
+          [
+            "cat",
+            "mine",
+            "joker",
+            "pearl",
+            "candy",
+            "d3",
+            "miner",
+            "dwarf",
+            "hex_of_hoarding",
+            "pearl",
+            "shiny_pebble",
+            "bronze_arrow",
+            "monkey",
+            "ninja",
+            "dud",
+            "empty",
+            "toddler",
+            "dud",
+            "billionaire",
+            "diamond"
+          ]
+        ],
+        "deck": [
+          {
+            "sapphire": 1
+          },
+          {
+            "shiny_pebble": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "pearl",
+        "monkey",
+        "candy",
+        "miner",
+        "toddler",
+        "candy",
+        "bronze_arrow",
+        "golden_egg",
+        "dud",
+        "pearl",
+        "hex_of_hoarding",
+        "dwarf",
+        "dog",
+        "big_urn",
+        "ninja",
+        "cat",
+        "hooligan",
+        "candy",
+        "joker",
+        "diamond"
+      ],
+      "items": [
+        "pool_ball",
+        "tax_evasion",
+        "fish_bowl",
+        "horseshoe",
+        "mining_pick",
+        "oswald_the_monkey",
+        "cyan_pepper",
+        "lucky_cat_essence",
+        "reroll_essence",
+        "bowling_ball_essence",
+        "oswald_the_monkey_essence",
+        "recycling_essence",
+        "dark_humor"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "8GRCD24F36",
+      "step": 236,
+      "spin": 109,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "hp",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          1004,
+          1003
+        ],
+        "hp": [
+          269,
+          270
+        ],
+        "board": [
+          [
+            "sapphire",
+            "diamond",
+            "pirate",
+            "archaeologist",
+            "rabbit_fluff",
+            "diamond",
+            "dwarf",
+            "cherry",
+            "silver_arrow",
+            "hooligan",
+            "miner",
+            "dud",
+            "golden_egg",
+            "dame",
+            "mine",
+            "wolf",
+            "empty",
+            "cat",
+            "eldritch_beast",
+            "diamond"
+          ],
+          [
+            "pearl",
+            "diamond",
+            "pirate",
+            "archaeologist",
+            "rabbit_fluff",
+            "diamond",
+            "dwarf",
+            "cherry",
+            "silver_arrow",
+            "hooligan",
+            "miner",
+            "dud",
+            "golden_egg",
+            "dame",
+            "mine",
+            "wolf",
+            "empty",
+            "cat",
+            "eldritch_beast",
+            "diamond"
+          ]
+        ],
+        "deck": [
+          {
+            "sapphire": 1
+          },
+          {
+            "pearl": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "dame",
+        "eldritch_beast",
+        "cat",
+        "coconut",
+        "rabbit_fluff",
+        "eldritch_beast",
+        "ore",
+        "pirate",
+        "silver_arrow",
+        "cherry",
+        "mine",
+        "dwarf",
+        "hex_of_destruction",
+        "wolf",
+        "diamond",
+        "dud",
+        "diamond",
+        "empty",
+        "miner",
+        "silver_arrow"
+      ],
+      "items": [
+        "swear_jar",
+        "white_pepper",
+        "lucky_seven",
+        "nori_the_rabbit",
+        "pool_ball_essence",
+        "quigley_the_wolf",
+        "popsicle",
+        "pool_ball",
+        "green_pepper",
+        "black_pepper",
+        "time_machine",
+        "coin_on_a_string_essence",
+        "happy_hour",
+        "wanted_poster",
+        "cyan_pepper",
+        "rusty_gear",
+        "kyle_the_kernite_essence",
+        "booster_pack",
+        "lockpick"
+      ],
+      "fine_prints": [
+        {
+          "num": 24,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 11,
+          "target": "tomb",
+          "pending": false
+        },
+        {
+          "num": 16,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 21,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 18,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 4,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 20,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 28,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 34,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 26,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 25,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 29,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 27,
+          "target": "diamond",
+          "pending": false
+        },
+        {
+          "num": 31,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 35,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 23,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 17,
+          "target": "green_pepper",
+          "pending": false
+        },
+        {
+          "num": 14,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 32,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 22,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 8,
+          "target": "hex_of_destruction",
+          "pending": false
+        }
+      ]
+    },
+    {
+      "seed": "1K8G5JKT4Z",
+      "step": 106,
+      "spin": 45,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          267,
+          270
+        ],
+        "board": [
+          [
+            "rain",
+            "rabbit",
+            "goldfish",
+            "chicken",
+            "chick",
+            "gambler",
+            "pearl",
+            "cat",
+            "rabbit_fluff",
+            "chicken",
+            "rabbit_fluff",
+            "monkey",
+            "dud",
+            "spirit",
+            "chicken",
+            "cat",
+            "dud",
+            "hooligan",
+            "golden_egg",
+            "golden_egg"
+          ],
+          [
+            "rain",
+            "rabbit",
+            "goldfish",
+            "chicken",
+            "chicken",
+            "gambler",
+            "pearl",
+            "cat",
+            "rabbit_fluff",
+            "chicken",
+            "rabbit_fluff",
+            "monkey",
+            "dud",
+            "spirit",
+            "chicken",
+            "cat",
+            "dud",
+            "hooligan",
+            "golden_egg",
+            "golden_egg"
+          ]
+        ],
+        "deck": [
+          {
+            "chick": 1
+          },
+          {
+            "chicken": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "goldfish",
+        "d3",
+        "monkey",
+        "rain",
+        "cat",
+        "dud",
+        "gambler",
+        "rabbit_fluff",
+        "chick",
+        "empty",
+        "chicken",
+        "golden_egg",
+        "cat",
+        "rabbit_fluff",
+        "dud",
+        "dog",
+        "rabbit",
+        "pearl",
+        "chicken",
+        "tomb"
+      ],
+      "items": [
+        "birdhouse",
+        "pizza_the_cat",
+        "cyan_pepper",
+        "black_cat",
+        "lucky_seven",
+        "pool_ball_essence",
+        "lefty_the_rabbit",
+        "grave_robber",
+        "gray_pepper",
+        "tax_evasion",
+        "lucky_cat",
+        "brown_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "V43BSWX8HW",
+      "step": 88,
+      "spin": 40,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          309,
+          298
+        ],
+        "board": [
+          [
+            "bronze_arrow",
+            "dud",
+            "toddler",
+            "ore",
+            "flower",
+            "big_urn",
+            "ore",
+            "empty",
+            "ore",
+            "chick",
+            "ore",
+            "wine",
+            "chicken",
+            "hex_of_destruction",
+            "amethyst",
+            "dud",
+            "d3",
+            "chicken",
+            "ore",
+            "pearl"
+          ],
+          [
+            "bronze_arrow",
+            "dud",
+            "toddler",
+            "ore",
+            "flower",
+            "big_urn",
+            "ore",
+            "empty",
+            "ore",
+            "chick",
+            "ore",
+            "wine",
+            "chicken",
+            "hex_of_destruction",
+            "ore",
+            "dud",
+            "d3",
+            "chicken",
+            "ore",
+            "pearl"
+          ]
+        ],
+        "deck": [
+          {
+            "amethyst": 1
+          },
+          {
+            "ore": 1
+          }
+        ],
+        "destroyed": [
+          {
+            "bubble": 1,
+            "cherry": 1,
+            "void_stone": 1,
+            "light_bulb": 2,
+            "diamond": 1,
+            "d3": 1,
+            "owl": 1,
+            "reroll_capsule": 2,
+            "mine": 1,
+            "lucky_capsule": 2,
+            "coal": 1,
+            "safe": 1,
+            "item_capsule": 1,
+            "dud": 3,
+            "golem": 1,
+            "removal_capsule": 1,
+            "ore": 1
+          },
+          {
+            "bubble": 1,
+            "cherry": 1,
+            "void_stone": 1,
+            "light_bulb": 2,
+            "diamond": 1,
+            "d3": 1,
+            "owl": 1,
+            "reroll_capsule": 2,
+            "mine": 1,
+            "lucky_capsule": 2,
+            "coal": 1,
+            "safe": 1,
+            "item_capsule": 1,
+            "dud": 3,
+            "golem": 1,
+            "removal_capsule": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "ore",
+        "chicken",
+        "big_ore",
+        "ore",
+        "ore",
+        "ore",
+        "dud",
+        "ore",
+        "bronze_arrow",
+        "toddler",
+        "big_urn",
+        "wine",
+        "d3",
+        "ore",
+        "dud",
+        "coin",
+        "flower",
+        "ore",
+        "pearl",
+        "chick"
+      ],
+      "items": [
+        "birdhouse",
+        "pool_ball",
+        "turtle_and_rabbit",
+        "green_pepper",
+        "yellow_pepper",
+        "mining_pick",
+        "oswald_the_monkey",
+        "lockpick_essence",
+        "horseshoe"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "XMPGUZ8Z46",
+      "step": 97,
+      "spin": 41,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          227,
+          233
+        ],
+        "board": [
+          [
+            "bee",
+            "coal",
+            "ninja",
+            "diamond",
+            "tomb",
+            "wolf",
+            "bee",
+            "matryoshka_doll_4",
+            "empty",
+            "diver",
+            "matryoshka_doll_5",
+            "wolf",
+            "flower",
+            "cat",
+            "coal",
+            "bee",
+            "dud",
+            "bear",
+            "dud",
+            "cat"
+          ],
+          [
+            "bee",
+            "coal",
+            "ninja",
+            "diamond",
+            "tomb",
+            "wolf",
+            "bee",
+            "matryoshka_doll_4",
+            "spirit",
+            "diver",
+            "matryoshka_doll_5",
+            "wolf",
+            "flower",
+            "cat",
+            "coal",
+            "bee",
+            "dud",
+            "bear",
+            "dud",
+            "cat"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "spirit": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "matryoshka_doll_4",
+        "wolf",
+        "crab",
+        "bear",
+        "dud",
+        "dud",
+        "matryoshka_doll_5",
+        "bee",
+        "flower",
+        "diamond",
+        "coal",
+        "coal",
+        "bee",
+        "cat",
+        "diver",
+        "ninja",
+        "wolf",
+        "tomb",
+        "cat",
+        "flower"
+      ],
+      "items": [
+        "pizza_the_cat",
+        "lockpick",
+        "quigley_the_wolf",
+        "coffee",
+        "cyan_pepper",
+        "golden_carrot_essence",
+        "rusty_gear"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "C6Y7014U5W",
+      "step": 197,
+      "spin": 85,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          833,
+          832
+        ],
+        "board": [
+          [
+            "wolf",
+            "archaeologist",
+            "coconut_half",
+            "diamond",
+            "wolf",
+            "dwarf",
+            "dwarf",
+            "watermelon",
+            "toddler",
+            "dud",
+            "dove",
+            "diamond",
+            "sapphire",
+            "shiny_pebble",
+            "beastmaster",
+            "d5",
+            "dud",
+            "bronze_arrow",
+            "wolf",
+            "highlander"
+          ],
+          [
+            "wolf",
+            "archaeologist",
+            "coconut_half",
+            "diamond",
+            "wolf",
+            "dwarf",
+            "dwarf",
+            "watermelon",
+            "toddler",
+            "dud",
+            "dove",
+            "diamond",
+            "shiny_pebble",
+            "shiny_pebble",
+            "beastmaster",
+            "d5",
+            "dud",
+            "bronze_arrow",
+            "wolf",
+            "highlander"
+          ]
+        ],
+        "deck": [
+          {
+            "sapphire": 1
+          },
+          {
+            "shiny_pebble": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "wolf",
+        "beastmaster",
+        "d5",
+        "mine",
+        "wolf",
+        "watermelon",
+        "pearl",
+        "pear",
+        "shiny_pebble",
+        "dwarf",
+        "dwarf",
+        "coconut_half",
+        "bronze_arrow",
+        "ninja",
+        "watermelon",
+        "wolf",
+        "diamond",
+        "highlander",
+        "toddler",
+        "archaeologist"
+      ],
+      "items": [
+        "pizza_the_cat",
+        "pink_pepper",
+        "piggy_bank",
+        "tax_evasion",
+        "pool_ball",
+        "lemon_essence",
+        "yellow_pepper",
+        "dwarven_anvil",
+        "brown_pepper",
+        "fruit_basket",
+        "lucky_seven",
+        "ninja_and_mouse_essence",
+        "lunchbox_essence",
+        "lunchbox",
+        "shrine",
+        "symbol_bomb_big",
+        "fish_bowl"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "TDYD4VEHWT",
+      "step": 157,
+      "spin": 69,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          1094,
+          1097
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "bronze_arrow",
+        "banana_peel",
+        "toddler",
+        "martini",
+        "honey",
+        "banana_peel",
+        "ninja",
+        "dog",
+        "flower",
+        "banana_peel",
+        "silver_arrow",
+        "sun",
+        "dud",
+        "banana",
+        "bee",
+        "wine",
+        "apple",
+        "banana_peel",
+        "banana_peel",
+        "flower"
+      ],
+      "items": [
+        "ricky_the_banana",
+        "happy_hour",
+        "pool_ball",
+        "x_ray_machine",
+        "rusty_gear",
+        "lemon_essence",
+        "horseshoe",
+        "yellow_pepper",
+        "jackolantern_essence",
+        "looting_glove",
+        "lockpick",
+        "lucky_seven"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "6L2G68SW7R",
+      "step": 94,
+      "spin": 42,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          470,
+          466
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "matryoshka_doll_5",
+        "witch",
+        "beer",
+        "bar_of_soap",
+        "bee",
+        "cat",
+        "bronze_arrow",
+        "diamond",
+        "owl",
+        "matryoshka_doll_5",
+        "hex_of_draining",
+        "bronze_arrow",
+        "flower",
+        "matryoshka_doll_3",
+        "toddler",
+        "beer",
+        "dud",
+        "diamond",
+        "void_creature",
+        "dud"
+      ],
+      "items": [
+        "brown_pepper",
+        "happy_hour",
+        "lockpick",
+        "pool_ball",
+        "coin_on_a_string_essence",
+        "swear_jar",
+        "fish_bowl",
+        "bag_of_holding",
+        "lucky_seven",
+        "birdhouse_essence",
+        "pink_pepper",
+        "fruit_basket"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "G16ATTXN3M",
+      "step": 43,
+      "spin": 19,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          228,
+          220
+        ],
+        "board": [
+          [
+            "miner",
+            "hex_of_tedium",
+            "key",
+            "gambler",
+            "dog",
+            "toddler",
+            "coconut_half",
+            "dud",
+            "light_bulb",
+            "pearl",
+            "dud",
+            "jellyfish",
+            "dud",
+            "candy",
+            "dud",
+            "witch",
+            "cat",
+            "monkey",
+            "empty",
+            "d5"
+          ],
+          [
+            "miner",
+            "hex_of_tedium",
+            "key",
+            "gambler",
+            "dog",
+            "toddler",
+            "empty",
+            "dud",
+            "light_bulb",
+            "pearl",
+            "dud",
+            "jellyfish",
+            "dud",
+            "candy",
+            "dud",
+            "witch",
+            "cat",
+            "monkey",
+            "candy",
+            "d5"
+          ]
+        ],
+        "deck": [
+          {
+            "candy": 1
+          },
+          {
+            "coconut_half": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "pinata",
+        "dog",
+        "cat",
+        "witch",
+        "cherry",
+        "pearl",
+        "dud",
+        "dud",
+        "matryoshka_doll_1",
+        "dud",
+        "light_bulb",
+        "hex_of_tedium",
+        "monkey",
+        "toddler",
+        "dud",
+        "d5",
+        "key",
+        "miner",
+        "gambler",
+        "coconut"
+      ],
+      "items": [
+        "coin_on_a_string",
+        "white_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "APZN3WYJAY",
+      "step": 112,
+      "spin": 47,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          471,
+          466
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "matryoshka_doll_5",
+        "dud",
+        "cat",
+        "anchor",
+        "dud",
+        "void_fruit",
+        "golden_egg",
+        "candy",
+        "big_urn",
+        "rabbit_fluff",
+        "dove",
+        "diver",
+        "d3",
+        "honey",
+        "dud",
+        "d3",
+        "hooligan",
+        "toddler",
+        "light_bulb",
+        "ninja"
+      ],
+      "items": [
+        "purple_pepper",
+        "lucky_cat",
+        "birdhouse",
+        "lunchbox",
+        "jackolantern",
+        "lemon_essence",
+        "white_pepper",
+        "dishwasher"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "NY51HLR6AT",
+      "step": 180,
+      "spin": 78,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          944,
+          943
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "mega_chest",
+        "eldritch_beast",
+        "chicken",
+        "chicken",
+        "comedian",
+        "golden_egg",
+        "amethyst",
+        "bronze_arrow",
+        "d3",
+        "hooligan",
+        "golden_egg",
+        "coconut_half",
+        "cherry",
+        "rabbit",
+        "light_bulb",
+        "dud",
+        "bronze_arrow",
+        "key",
+        "dud",
+        "dud"
+      ],
+      "items": [
+        "checkered_flag",
+        "dwarven_anvil",
+        "blue_pepper",
+        "grave_robber",
+        "chicken_coop",
+        "pool_ball_essence",
+        "holy_water",
+        "egg_carton",
+        "anthropology_degree",
+        "symbol_bomb_quantum",
+        "lemon_essence",
+        "ritual_candle",
+        "lucky_seven",
+        "rusty_gear"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "D4WH6LT8S5",
+      "step": 118,
+      "spin": 50,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          585,
+          564
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "rabbit_fluff",
+        "owl",
+        "dud",
+        "dog",
+        "pearl",
+        "miner",
+        "dud",
+        "rabbit",
+        "miner",
+        "pearl",
+        "sapphire",
+        "lockbox",
+        "dwarf",
+        "owl",
+        "d3",
+        "ore",
+        "ore",
+        "dud",
+        "ore",
+        "sapphire"
+      ],
+      "items": [
+        "birdhouse",
+        "white_pepper",
+        "pool_ball",
+        "nori_the_rabbit",
+        "cleaning_rag_essence",
+        "pink_pepper",
+        "green_pepper",
+        "gray_pepper"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "PS57T5W7HR",
+      "step": 106,
+      "spin": 43,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          483,
+          503
+        ],
+        "board": [
+          [
+            "dwarf",
+            "present",
+            "mrs_fruit",
+            "treasure_chest",
+            "d5",
+            "bronze_arrow",
+            "coal",
+            "pearl",
+            "matryoshka_doll_5",
+            "empty",
+            "empty",
+            "toddler",
+            "bronze_arrow",
+            "coin",
+            "dud",
+            "cat",
+            "dud",
+            "matryoshka_doll_5",
+            "key",
+            "d3"
+          ],
+          [
+            "dwarf",
+            "present",
+            "mrs_fruit",
+            "empty",
+            "d5",
+            "bronze_arrow",
+            "coal",
+            "pearl",
+            "matryoshka_doll_5",
+            "safe",
+            "empty",
+            "toddler",
+            "bronze_arrow",
+            "coin",
+            "dud",
+            "cat",
+            "dud",
+            "matryoshka_doll_5",
+            "key",
+            "d3"
+          ]
+        ],
+        "deck": [
+          {
+            "treasure_chest": 1
+          },
+          {
+            "safe": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "bronze_arrow",
+        "matryoshka_doll_5",
+        "d5",
+        "dud",
+        "key",
+        "present",
+        "bronze_arrow",
+        "dud",
+        "coin",
+        "key",
+        "toddler",
+        "safe",
+        "dwarf",
+        "milk",
+        "matryoshka_doll_5",
+        "cat",
+        "treasure_chest",
+        "rabbit",
+        "d3",
+        "pearl"
+      ],
+      "items": [
+        "purple_pepper",
+        "blue_pepper",
+        "lockpick",
+        "pool_ball",
+        "reroll",
+        "zaroffs_contract"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "UJE4QEKBJH",
+      "step": 169,
+      "spin": 66,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "board"
+      ],
+      "diffs": {
+        "board": [
+          [
+            "matryoshka_doll_5",
+            "coal",
+            "dud",
+            "spirit",
+            "diamond",
+            "diamond",
+            "spirit",
+            "amethyst",
+            "coal",
+            "spirit",
+            "rabbit_fluff",
+            "hex_of_draining",
+            "bronze_arrow",
+            "cat",
+            "empty",
+            "dud",
+            "pufferfish",
+            "martini",
+            "wine",
+            "empty"
+          ],
+          [
+            "empty",
+            "coal",
+            "dud",
+            "spirit",
+            "diamond",
+            "diamond",
+            "spirit",
+            "amethyst",
+            "coal",
+            "spirit",
+            "rabbit_fluff",
+            "hex_of_draining",
+            "bronze_arrow",
+            "cat",
+            "matryoshka_doll_5",
+            "dud",
+            "pufferfish",
+            "martini",
+            "wine",
+            "empty"
+          ]
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "diamond",
+        "diamond",
+        "diamond",
+        "spirit",
+        "spirit",
+        "wine",
+        "dud",
+        "cat",
+        "pearl",
+        "hex_of_draining",
+        "rabbit_fluff",
+        "bronze_arrow",
+        "d3",
+        "coal",
+        "amethyst",
+        "coal",
+        "coin",
+        "spirit",
+        "dud",
+        "monkey"
+      ],
+      "items": [
+        "green_pepper",
+        "grave_robber",
+        "white_pepper",
+        "symbol_bomb_quantum",
+        "zaroffs_contract",
+        "pool_ball",
+        "purple_pepper",
+        "piggy_bank",
+        "recycling",
+        "lucky_seven",
+        "barrel_o_dwarves"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "00CGQFCWRD",
+      "step": 92,
+      "spin": 40,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          296,
+          295
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "ore",
+        "dame",
+        "coconut_half",
+        "mine",
+        "d5",
+        "hex_of_hoarding",
+        "cat",
+        "ninja",
+        "cherry",
+        "cat",
+        "anchor",
+        "dud",
+        "d3",
+        "miner",
+        "omelette",
+        "ore",
+        "safe",
+        "pearl",
+        "moon",
+        "d3"
+      ],
+      "items": [
+        "dwarven_anvil",
+        "frying_pan",
+        "pool_ball",
+        "grave_robber",
+        "black_cat",
+        "ritual_candle",
+        "lucky_seven",
+        "green_pepper_essence"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "ZZJPZB5XSF",
+      "step": 93,
+      "spin": 41,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "removed"
+      ],
+      "diffs": {
+        "coins": [
+          640,
+          637
+        ],
+        "board": [
+          [
+            "bee",
+            "diamond",
+            "hooligan",
+            "diamond",
+            "diamond",
+            "dud",
+            "spirit",
+            "cherry",
+            "coconut_half",
+            "rain",
+            "d5",
+            "diamond",
+            "flower",
+            "diver",
+            "light_bulb",
+            "cat",
+            "matryoshka_doll_5",
+            "matryoshka_doll_5",
+            "spirit",
+            "dud"
+          ],
+          [
+            "bee",
+            "diamond",
+            "hooligan",
+            "diamond",
+            "diamond",
+            "dud",
+            "spirit",
+            "cherry",
+            "coconut_half",
+            "rain",
+            "d5",
+            "diamond",
+            "flower",
+            "diver",
+            "light_bulb",
+            "cat",
+            "matryoshka_doll_5",
+            "matryoshka_doll_5",
+            "empty",
+            "dud"
+          ]
+        ],
+        "deck": [
+          {
+            "pearl": 1
+          },
+          {}
+        ],
+        "removed": [
+          {
+            "pearl": 4,
+            "jellyfish": 1,
+            "sand_dollar": 1,
+            "oyster": 3,
+            "anchor": 1,
+            "coin": 1,
+            "snail": 2,
+            "turtle": 1,
+            "crab": 1
+          },
+          {
+            "pearl": 5,
+            "jellyfish": 1,
+            "sand_dollar": 1,
+            "oyster": 3,
+            "anchor": 1,
+            "coin": 1,
+            "snail": 2,
+            "turtle": 1,
+            "crab": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "diamond",
+        "diver",
+        "matryoshka_doll_5",
+        "light_bulb",
+        "oyster",
+        "diamond",
+        "rain",
+        "hooligan",
+        "d5",
+        "light_bulb",
+        "cat",
+        "dwarf",
+        "matryoshka_doll_5",
+        "dud",
+        "ore",
+        "big_urn",
+        "diamond",
+        "diamond",
+        "flower",
+        "bee"
+      ],
+      "items": [
+        "triple_coins",
+        "purple_pepper",
+        "coin_on_a_string_essence",
+        "rain_cloud",
+        "red_suits",
+        "yellow_pepper",
+        "maxwell_the_bear"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "Y94L7W3VJP",
+      "step": 67,
+      "spin": 30,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          123,
+          127
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "coal",
+        "anchor",
+        "d5",
+        "miner",
+        "d5",
+        "present",
+        "dud",
+        "empty",
+        "rabbit_fluff",
+        "wolf",
+        "dwarf",
+        "coconut_half",
+        "diamond",
+        "toddler",
+        "urn",
+        "golden_egg",
+        "dud",
+        "item_capsule",
+        "beer",
+        "empty"
+      ],
+      "items": [
+        "white_pepper",
+        "brown_pepper",
+        "yellow_pepper",
+        "lucky_seven",
+        "compost_heap_essence",
+        "triple_coins",
+        "pool_ball",
+        "x_ray_machine"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "TEJD4BUBSC",
+      "step": 115,
+      "spin": 45,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck"
+      ],
+      "diffs": {
+        "coins": [
+          116,
+          117
+        ],
+        "board": [
+          [
+            "crow",
+            "rabbit",
+            "empty",
+            "bronze_arrow",
+            "chicken",
+            "dud",
+            "toddler",
+            "target",
+            "candy",
+            "empty",
+            "monkey",
+            "rabbit_fluff",
+            "chicken",
+            "cherry",
+            "goose",
+            "dog",
+            "dud",
+            "empty",
+            "miner",
+            "coconut"
+          ],
+          [
+            "crow",
+            "rabbit",
+            "egg",
+            "bronze_arrow",
+            "chicken",
+            "dud",
+            "toddler",
+            "target",
+            "candy",
+            "empty",
+            "monkey",
+            "rabbit_fluff",
+            "chicken",
+            "cherry",
+            "goose",
+            "dog",
+            "dud",
+            "empty",
+            "miner",
+            "coconut"
+          ]
+        ],
+        "deck": [
+          {},
+          {
+            "egg": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "cherry",
+        "bronze_arrow",
+        "dud",
+        "chick",
+        "chick",
+        "monkey",
+        "crow",
+        "coconut",
+        "goose",
+        "miner",
+        "dog",
+        "candy",
+        "dwarf",
+        "dud",
+        "target",
+        "candy",
+        "rabbit",
+        "rabbit_fluff",
+        "chicken",
+        "toddler"
+      ],
+      "items": [
+        "birdhouse",
+        "fruit_basket",
+        "ritual_candle",
+        "pool_ball",
+        "shedding_season",
+        "red_pepper",
+        "chicken_coop_essence",
+        "devils_deal"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "RPTEJL4RCC",
+      "step": 235,
+      "spin": 99,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "hp",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          997,
+          1021
+        ],
+        "hp": [
+          672,
+          648
+        ],
+        "board": [
+          [
+            "pearl",
+            "spirit",
+            "dog",
+            "chef",
+            "d5",
+            "peach",
+            "silver_arrow",
+            "beer",
+            "matryoshka_doll_5",
+            "d5",
+            "d5",
+            "d3",
+            "hex_of_destruction",
+            "sapphire",
+            "dud",
+            "flower",
+            "silver_arrow",
+            "bartender",
+            "silver_arrow",
+            "silver_arrow"
+          ],
+          [
+            "pearl",
+            "spirit",
+            "dog",
+            "chef",
+            "d5",
+            "peach",
+            "silver_arrow",
+            "beer",
+            "empty",
+            "d5",
+            "d5",
+            "d3",
+            "hex_of_destruction",
+            "sapphire",
+            "dud",
+            "flower",
+            "silver_arrow",
+            "bartender",
+            "silver_arrow",
+            "silver_arrow"
+          ]
+        ],
+        "deck": [
+          {
+            "matryoshka_doll_5": 1
+          },
+          {}
+        ],
+        "destroyed": [
+          {
+            "gambler": 2,
+            "void_creature": 1,
+            "milk": 1,
+            "chemical_seven": 3,
+            "void_fruit": 1,
+            "light_bulb": 1,
+            "matryoshka_doll_1": 1,
+            "matryoshka_doll_2": 1,
+            "hustler": 1,
+            "essence_capsule": 1,
+            "dud": 7,
+            "wine": 3,
+            "matryoshka_doll_3": 1,
+            "bubble": 2,
+            "ore": 2,
+            "beer": 9,
+            "removal_capsule": 2,
+            "matryoshka_doll_4": 1,
+            "lucky_capsule": 1,
+            "rarity_capsule": 1,
+            "urn": 3,
+            "spirit": 2
+          },
+          {
+            "gambler": 2,
+            "void_creature": 1,
+            "milk": 1,
+            "chemical_seven": 3,
+            "void_fruit": 1,
+            "light_bulb": 1,
+            "matryoshka_doll_1": 1,
+            "matryoshka_doll_2": 1,
+            "hustler": 1,
+            "essence_capsule": 1,
+            "dud": 7,
+            "wine": 3,
+            "matryoshka_doll_3": 1,
+            "bubble": 2,
+            "ore": 2,
+            "beer": 9,
+            "removal_capsule": 2,
+            "matryoshka_doll_4": 1,
+            "lucky_capsule": 1,
+            "rarity_capsule": 1,
+            "urn": 3,
+            "spirit": 2,
+            "matryoshka_doll_5": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": true,
+      "prev_board": [
+        "diamond",
+        "dwarf",
+        "dog",
+        "dwarf",
+        "silver_arrow",
+        "d3",
+        "comedian",
+        "flower",
+        "pearl",
+        "urn",
+        "chef",
+        "wine",
+        "sapphire",
+        "dud",
+        "silver_arrow",
+        "beer",
+        "d5",
+        "matryoshka_doll_5",
+        "d5",
+        "d5"
+      ],
+      "items": [
+        "fish_bowl",
+        "cyan_pepper",
+        "dwarven_anvil",
+        "grave_robber",
+        "pink_pepper",
+        "pool_ball",
+        "lemon_essence",
+        "goldilocks_essence",
+        "egg_carton",
+        "horseshoe",
+        "pool_ball_essence",
+        "kyle_the_kernite",
+        "capsule_machine",
+        "popsicle_essence",
+        "bag_of_holding",
+        "piggy_bank",
+        "reroll",
+        "swapping_device_essence",
+        "yellow_pepper",
+        "green_pepper"
+      ],
+      "fine_prints": [
+        {
+          "num": 32,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 26,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 17,
+          "target": "pink_pepper",
+          "pending": false
+        },
+        {
+          "num": 24,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 25,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 23,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 22,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 30,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 14,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 20,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 31,
+          "target": null,
+          "pending": false
+        },
+        {
+          "num": 35,
+          "target": null,
+          "pending": false
+        }
+      ]
+    },
+    {
+      "seed": "AVN5NVJ2L9",
+      "step": 72,
+      "spin": 30,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins"
+      ],
+      "diffs": {
+        "coins": [
+          71,
+          80
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "empty",
+        "pearl",
+        "miner",
+        "dud",
+        "hooligan",
+        "lockbox",
+        "coin",
+        "bubble",
+        "cat",
+        "spirit",
+        "d3",
+        "beastmaster",
+        "dog",
+        "wine",
+        "coal",
+        "bar_of_soap",
+        "goldfish",
+        "toddler",
+        "dud",
+        "dud"
+      ],
+      "items": [
+        "reroll",
+        "cyan_pepper",
+        "lucky_seven",
+        "barrel_o_dwarves_essence",
+        "dwarven_anvil",
+        "x_ray_machine"
+      ],
+      "fine_prints": []
+    },
+    {
+      "seed": "W9BATEFEZN",
+      "step": 87,
+      "spin": 37,
+      "op": {
+        "op": "spin"
+      },
+      "keys": [
+        "coins",
+        "board",
+        "deck",
+        "destroyed"
+      ],
+      "diffs": {
+        "coins": [
+          99,
+          100
+        ],
+        "board": [
+          [
+            "golem",
+            "miner",
+            "dud",
+            "d3",
+            "flower",
+            "monkey",
+            "pearl",
+            "bounty_hunter",
+            "dud",
+            "rabbit_fluff",
+            "sloth",
+            "wolf",
+            "coal",
+            "cat",
+            "coin",
+            "empty",
+            "hex_of_destruction",
+            "ore",
+            "pufferfish",
+            "hex_of_hoarding"
+          ],
+          [
+            "golem",
+            "miner",
+            "dud",
+            "d3",
+            "flower",
+            "monkey",
+            "pearl",
+            "bounty_hunter",
+            "dud",
+            "rabbit_fluff",
+            "sloth",
+            "empty",
+            "coal",
+            "cat",
+            "coin",
+            "empty",
+            "hex_of_destruction",
+            "ore",
+            "pufferfish",
+            "hex_of_hoarding"
+          ]
+        ],
+        "deck": [
+          {
+            "wolf": 1
+          },
+          {}
+        ],
+        "destroyed": [
+          {
+            "void_fruit": 2,
+            "time_capsule": 1,
+            "milk": 2,
+            "light_bulb": 1,
+            "dud": 3,
+            "dwarf": 1,
+            "item_capsule": 1,
+            "rabbit_fluff": 3,
+            "turtle": 1,
+            "cherry": 1,
+            "void_stone": 1,
+            "present": 1,
+            "coconut": 2,
+            "miner": 1,
+            "coconut_half": 4,
+            "gambler": 2,
+            "essence_capsule": 1,
+            "bubble": 1,
+            "bee": 1,
+            "hex_of_destruction": 1,
+            "bronze_arrow": 1,
+            "billionaire": 1,
+            "rarity_capsule": 1
+          },
+          {
+            "void_fruit": 2,
+            "time_capsule": 1,
+            "milk": 2,
+            "light_bulb": 1,
+            "dud": 3,
+            "dwarf": 1,
+            "item_capsule": 1,
+            "rabbit_fluff": 3,
+            "turtle": 1,
+            "cherry": 1,
+            "void_stone": 1,
+            "present": 1,
+            "coconut": 2,
+            "miner": 1,
+            "coconut_half": 4,
+            "gambler": 2,
+            "essence_capsule": 1,
+            "bubble": 1,
+            "bee": 1,
+            "hex_of_destruction": 1,
+            "bronze_arrow": 1,
+            "billionaire": 1,
+            "rarity_capsule": 1,
+            "wolf": 1
+          }
+        ]
+      },
+      "had_oil_or_swap": false,
+      "prev_board": [
+        "sloth",
+        "rabbit_fluff",
+        "pearl",
+        "golem",
+        "pufferfish",
+        "hex_of_hoarding",
+        "coal",
+        "flower",
+        "hex_of_destruction",
+        "ore",
+        "dud",
+        "d3",
+        "cat",
+        "wolf",
+        "dud",
+        "monkey",
+        "rarity_capsule",
+        "bounty_hunter",
+        "coin",
+        "miner"
+      ],
+      "items": [
+        "checkered_flag",
+        "jackolantern",
+        "guillotine",
+        "nori_the_rabbit",
+        "copycat_essence",
+        "quigley_the_wolf",
+        "lefty_the_rabbit_essence",
+        "mobius_strip"
+      ],
+      "fine_prints": []
+    }
+  ]
+}
