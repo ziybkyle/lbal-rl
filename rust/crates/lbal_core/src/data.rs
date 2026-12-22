@@ -291,7 +291,7 @@ fn load_association_rules(path: &Path) -> AssocRules {
             rules.self_positive.insert(name.to_string());
         }
     }
-    let mut push_pair = |left: String, right: String, positive: bool, rules: &mut AssocRules| {
+    let push_pair = |left: String, right: String, positive: bool, rules: &mut AssocRules| {
         if left == right || left == "lunchbox" || right == "lunchbox" {
             return;
         }

@@ -2,3 +2,8 @@
 # 改成链接已安装的 CPython 导入库即可避免该依赖。对 Linux/macOS 无副作用。
 [env]
 PYO3_USE_RAW_DYLIB = "0"
+
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]

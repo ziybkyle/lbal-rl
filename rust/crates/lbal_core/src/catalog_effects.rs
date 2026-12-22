@@ -62,6 +62,43 @@ impl<'a> RunState<'a> {
         }
     }
 
+    fn newborn_hex_destroyed_before_self(
+        &self,
+        index: usize,
+        x: usize,
+        y: usize,
+        states: &HashMap<usize, SpawnedValue>,
+        survivor: &HashMap<usize, (usize, i32, f64, i32)>,
+        gone: &HashSet<usize>,
+    ) -> bool {
+        let type_id = self.deck[index].type_id as usize;
+        let name = &self.data.symbols[type_id].name;
+        if !self.has_group(type_id, "fossillikes")
+            || self.fp_affects(10, name)
+            || self.fp_affects(36, name)
+        {
+            return false;
+        }
+        let neighbors = self.neighbor_indexes(x, y, index);
+        let has_eldritch = neighbors.iter().any(|&n| {
+            survivor.contains_key(&n)
+                && !gone.contains(&n)
+                && self.data.symbols[self.deck[n].type_id as usize].name == "eldritch_beast"
+        });
+        if !has_eldritch {
+            return false;
+        }
+        let has_dove = neighbors.iter().any(|&m| {
+            let alive = (survivor.contains_key(&m) && !gone.contains(&m))
+                || states
+                    .get(&m)
+                    .map(|s| s.visible && !s.exit.is_gone())
+                    .unwrap_or(false);
+            alive && self.data.symbols[self.deck[m].type_id as usize].name == "dove"
+        });
+        !has_dove
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn resolve_newborn_intrinsic(
         &mut self, index: usize, states: &mut HashMap<usize,SpawnedValue>,
@@ -70,7 +107,8 @@ impl<'a> RunState<'a> {
     ) {
         let Some(slot) = self.board_slot_of(index) else { return; };
         let (x,y) = (slot % BOARD_COLS,slot / BOARD_COLS);
-        let mut pre = self.preregister_symbol_effects(&[(index,x,y)]);
+        let count_display = self.data.symbols[self.deck[index].type_id as usize].rarity != "none";
+        let mut pre = self.register_symbol_effect_rolls(&[(index, x, y)], count_display);
         let pre = pre.remove(&index).unwrap_or_default();
         let type_id = self.deck[index].type_id as usize;
         let def = &self.data.symbols[type_id];
@@ -86,9 +124,16 @@ impl<'a> RunState<'a> {
         if suppressed_hex { return; }
         let disposable = self.has_group(type_id,"capsule") || matches!(name.as_str(),"chemical_seven"|"midas_bomb");
         if disposable && name != "buffing_powder" && !self.can_destroy_spawn(index,states,survivor,gone,income) { return; }
+        let pre_destroyed_hex = self.newborn_hex_destroyed_before_self(index, x, y, states, survivor, gone);
+        let hex_chance = if self.fp_affects(8, &name) {
+            v0 * self.fp_value(8, 0).max(1.0)
+        } else {
+            v0
+        };
         match name.as_str() {
             "egg"|"chick"|"chicken" => {
-                let (bonus,born,egg,chick) = self.grow_chicken_and_lay(index);
+                let mut local_prev = HashMap::new();
+                let (bonus,born,egg,chick,_) = self.grow_chicken_and_lay(index, &[(index, x, y)], &[], &mut local_prev);
                 flat += bonus;
                 queued.extend(born);
                 if egg && chick {
@@ -102,8 +147,7 @@ impl<'a> RunState<'a> {
             "coal" => {
                 if self.deck[index].times_displayed as i32 >= self.timed_destroy_threshold("coal",v0 as i32) {
                     if let Some(id) = self.data.symbol_id("diamond") {
-                        self.deck[index].type_id = id as u16;
-                        self.deck[index].times_displayed = 0;
+                        self.reset_transformed_symbol_stats(index, id);
                         if let Some(ess) = self.data.essence_index.get("time_machine_essence").copied().filter(|id| self.essences_held.contains(id)) {
                             *self.essence_saved.entry(ess).or_default() += 1;
                         }
@@ -140,8 +184,8 @@ impl<'a> RunState<'a> {
                 }
             }
             "rabbit" => {
-                if self.deck[index].saved == 0 && self.deck[index].times_coins_given + 1 >= values[1] as u32 {
-                    self.deck[index].bonus += v0 as i32; self.deck[index].saved = 1;
+                if self.deck[index].times_displayed == values[1] as u32 {
+                    self.deck[index].bonus += v0 as i32;
                 }
                 let chance: f64 = self.items_held.iter().filter(|id| self.data.items[**id].name == "shedding_season")
                     .map(|id| self.data.items[*id].values[0]).sum();
@@ -150,14 +194,14 @@ impl<'a> RunState<'a> {
                 }
             }
             "wine" => {
-                if self.deck[index].saved == 0 && self.deck[index].times_coins_given + 1 >= values[1] as u32 {
-                    self.deck[index].bonus += v0 as i32; self.deck[index].saved = 1;
+                if self.deck[index].times_displayed == values[1] as u32 {
+                    self.deck[index].bonus += v0 as i32;
                 }
             }
             "d3"|"d5" => {
-                let roll = self.roll_die(&name,values[1] as i32,pre.dice);
-                flat += roll;
-                if roll == 1 {
+                let (bonus, face) = self.roll_die_with_face(&name,values[1] as i32,pre.dice,flat);
+                flat += bonus;
+                if face == 1 {
                     let gamblers: Vec<usize> = self.board.slots.iter().flatten().copied().filter(|&n|
                         self.data.symbols[self.deck[n].type_id as usize].name == "gambler").collect();
                     for n in gamblers {
@@ -198,7 +242,7 @@ impl<'a> RunState<'a> {
                         else if chance_items > 0.0 { Rarity::Rare } else if self.has_item("compost_heap") { Rarity::Uncommon } else { Rarity::Common };
                     if let Some(id) = self.pick_group_min("plant",floor) {
                         flat += self.deck[index].current_value(self.data);
-                        self.deck[index].type_id = id as u16;
+                        self.reset_transformed_symbol_stats(index, id);
                         for name in ["watering_can_essence","fertilizer_essence"] {
                             if let Some(ess) = self.data.essence_index.get(name).copied().filter(|id|
                                 self.essences_held.contains(id) && !self.spin_essence_triggers.contains(id)) { self.try_destroy_essence(ess); }
@@ -206,16 +250,18 @@ impl<'a> RunState<'a> {
                     }
                 }
             }
-            "hex_of_thievery" if allowed && self.rng.unit()*100.0 < v0 => *income -= values[1] as i32,
+            "hex_of_thievery" if allowed && self.rng.unit()*100.0 < hex_chance => {
+                if !pre_destroyed_hex { *income -= values[1] as i32; }
+            }
             "hex_of_emptiness"|"hex_of_hoarding" => {
-                if allowed && self.spins_left != 1 && self.rng.unit()*100.0 < v0 {
+                if allowed && self.spins_left != 1 && self.rng.unit()*100.0 < hex_chance && !pre_destroyed_hex {
                     if name == "hex_of_emptiness" && !self.force_take_symbol { self.force_skip_reward = true; }
                     if name == "hex_of_hoarding" && !self.force_skip_reward { self.force_take_symbol = true; }
                 }
             }
             "hex_of_tedium" => self.spin_rarity_penalty /= v0,
             "hex_of_destruction" => {
-                if allowed && self.rng.unit()*100.0 < v0 {
+                if allowed && self.rng.unit()*100.0 < hex_chance && !pre_destroyed_hex {
                     if let Some(n) = pre.destruction_target {
                         if self.can_destroy_spawn(n,states,survivor,gone,income) {
                             self.note_consumption(index,n);
@@ -225,7 +271,7 @@ impl<'a> RunState<'a> {
                 }
             }
             "hex_of_draining" => {
-                if allowed && self.rng.unit()*100.0 < v0 {
+                if allowed && self.rng.unit()*100.0 < hex_chance && !pre_destroyed_hex {
                     if let Some(n) = pre.draining_target { Self::multiply_spawn_target(states,survivor,gone,n,states.contains_key(&n),0.0,income); }
                 }
             }
@@ -265,7 +311,11 @@ impl<'a> RunState<'a> {
                 destroy = true;
             }
             "buffing_powder"|"chemical_seven"|"lucky_capsule"|"tedium_capsule"|"hustler"|
-            "time_capsule"|"item_capsule"|"removal_capsule"|"reroll_capsule"|"essence_capsule"|"rarity_capsule" => destroy = true,
+            "time_capsule"|"item_capsule"|"removal_capsule"|"reroll_capsule"|"essence_capsule"|"rarity_capsule" => {
+                if !self.fp_affects(37, &name) {
+                    destroy = true;
+                }
+            }
             _ => {}
         }
         let def = &self.data.symbols[self.deck[index].type_id as usize];

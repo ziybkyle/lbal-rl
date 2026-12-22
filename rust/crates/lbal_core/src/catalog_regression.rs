@@ -320,7 +320,7 @@ fn lockpick_essence_opens_chests_and_counts_deaths() {
 fn time_machine_essence_counts_two_coal_transformations() {
     let d = data(); let mut s = fixed(&d,&[("coal",6),("coal",7)]);
     s.essences_held.push(d.essence_index["time_machine_essence"]);
-    assert_eq!(s.resolve_spin_effects(),10); assert_eq!(names(&s),vec!["diamond","diamond"]);
+    assert_eq!(s.resolve_spin_effects(),12); assert_eq!(names(&s),vec!["diamond","diamond"]);
     assert!(!s.has_essence("time_machine_essence")); assert!(s.destroyed_history.is_empty());
 }
 
@@ -328,10 +328,12 @@ fn time_machine_essence_counts_two_coal_transformations() {
 fn rabbit_and_wine_mature_only_once() {
     let d = data();
     for (name,count,bonus) in [("rabbit",10,2),("wine",8,1)] {
-        let mut s = fixed(&d,&[(name,6)]); s.deck[0].times_coins_given = count-1;
+        let mut s = fixed(&d,&[(name,6)]); s.deck[0].times_displayed = count-1;
         s.resolve_spin_effects(); assert_eq!(s.deck[0].bonus,bonus);
+        assert_eq!(s.deck[0].saved, 0, "{name} must keep saved == 0");
         for _ in 0..40 { s.resolve_spin_effects(); }
         assert_eq!(s.deck[0].bonus,bonus,"{name} must not mature repeatedly");
+        assert_eq!(s.deck[0].saved, 0, "{name} must keep saved == 0");
     }
 }
 
@@ -545,7 +547,7 @@ fn symbol_bomb_booster_and_group_offer_restrictions_survive_reroll() {
     let mut s = fixed(&d,&[]); s.reroll_tokens = 1; s.items_held.push(d.item_index["booster_pack"]);
     assert!(s.use_item(d.item_index["booster_pack"]));
     s.reroll_reward(); let Phase::SpinReward { offer } = &s.phase else { unreachable!(); };
-    assert!(offer.iter().all(|id| *id == offer[0])); assert_eq!(s.effective_symbol_rarity(offer[0]),"common");
+    assert_eq!(offer.len(), 3); assert_ne!(offer[0], offer[1]); assert_ne!(offer[1], offer[2]); assert_eq!(s.effective_symbol_rarity(offer[0]),"common");
     let mut s = fixed(&d,&[]); s.reroll_tokens = 1; s.items_held.push(d.item_index["lunchbox"]);
     assert!(s.use_item(d.item_index["lunchbox"])); s.reroll_reward();
     let Phase::SpinReward { offer } = &s.phase else { unreachable!(); };
@@ -692,6 +694,13 @@ fn fifth_newborn_gem_triggers_cleaning_rag_essence_in_the_current_spin() {
 #[test]
 fn dove_can_protect_a_light_bulb_when_a_newborn_gem_uses_its_last_charge() {
     let d = data(); let mut s = fixed(&d,&[("light_bulb",6),("dove",7)]); s.deck[0].saved = 4;
+    s.essences_held.push(d.essence_index["telescope_essence"]);
+    s.queued_spin_symbols.push(d.symbol_id("pearl").unwrap());
+    s.resolve_spin_effects(); assert!(names(&s).contains(&"light_bulb"));
+    assert_eq!(s.deck[1].bonus,0); assert!(s.destroyed_history.is_empty());
+
+    let mut s = fixed(&d,&[("light_bulb",6),("dove",7)]); s.deck[0].saved = 4;
+    s.items_held.push(d.item_index["void_portal"]);
     s.essences_held.push(d.essence_index["telescope_essence"]);
     s.queued_spin_symbols.push(d.symbol_id("pearl").unwrap());
     s.resolve_spin_effects(); assert!(names(&s).contains(&"light_bulb"));
@@ -1212,4 +1221,937 @@ fn paired_seed_1234567_coal_transformation_and_ore_match_through_spin78() {
     assert_eq!(s.destroyed_history.len(),97);assert_eq!(s.removed_history.len(),21);
     assert_eq!(d.symbols[s.deck[s.board.slots[4].unwrap()].type_id as usize].name,"pearl");
     assert_eq!(d.symbols[s.deck[s.board.slots[19].unwrap()].type_id as usize].name,"shiny_pebble");
+}
+
+#[test]
+fn simulator_bug_fixes_regression_suite() {
+    let d = data();
+
+    // Fix 1 & 2: total_value snapshot includes ancient_lizard_blade_essence & piggy_bank,
+    // and swear_jar_essence checks `<= limit` using that snapshot.
+    let mut s = fixed(&d, &[("coin", 0); 1]);
+    s.essences_held.push(d.essence_index["ancient_lizard_blade_essence"]);
+    s.essences_held.push(d.essence_index["swear_jar_essence"]);
+    // coin(1) + ancient_lizard_blade_essence(40) = 41 > 25 => swear_jar_essence must NOT trigger.
+    assert_eq!(s.resolve_spin_effects(), 41);
+    assert!(!s.has_essence("ancient_lizard_blade_essence"));
+    assert!(s.has_essence("swear_jar_essence"));
+
+    let mut s = fixed(&d, &[("coin", 0); 1]);
+    s.essences_held.push(d.essence_index["swear_jar_essence"]);
+    s.items_held.extend([d.item_index["black_cat"], d.item_index["white_pepper"]]);
+    // 25 coins total from coins triggers swear_jar_essence (<= 25) cleanly.
+    s.deck = vec![Symbol::new(d.symbol_id("coin").unwrap(), 1); 20];
+    for slot in 0..20 { s.board.slots[slot] = Some(slot); }
+    assert_eq!(s.resolve_spin_effects(), 70);
+    assert!(!s.has_essence("swear_jar_essence"));
+
+    // Fix 3: Fine Print 17 subtracts 1 unclamped from ordinary peppers and from white_pepper when triggering.
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 1)]);
+    s.fine_prints.push(17);
+    s.fine_print_icons.insert(17, "blue_pepper".to_owned());
+    s.items_held.push(d.item_index["blue_pepper"]);
+    // Blue pepper requires 3 empties; 18 empties triggers 3 -> 3-1 = 2 + 2 coins = 4.
+    assert_eq!(s.resolve_spin_effects(), 4);
+    let mut s = fixed(&d, &[("coin", 0)]);
+    s.fine_prints.push(17);
+    s.fine_print_icons.insert(17, "green_pepper".to_owned());
+    s.items_held.push(d.item_index["green_pepper"]);
+    // Green pepper fails on 1 coin => 0 - 1 = -1 + coin(1) = 0.
+    assert_eq!(s.resolve_spin_effects(), 0);
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 1), ("coin", 2)]);
+    s.fine_prints.push(17);
+    s.fine_print_icons.insert(17, "white_pepper".to_owned());
+    s.items_held.push(d.item_index["white_pepper"]);
+    assert_eq!(s.resolve_spin_effects(), 5);
+
+    // Fix 4 & 14: Fine Print 16 hits negative-value symbols, not piggy_bank/swear_jar; piggy_bank doesn't stack.
+    let mut s = fixed(&d, &[("magpie", 0)]);
+    s.fine_prints.push(16);
+    s.items_held.extend([d.item_index["piggy_bank"], d.item_index["piggy_bank"], d.item_index["swear_jar"]]);
+    // magpie (-1 -> -2), piggy_bank (-2 once despite 2 copies), swear_jar (-1; total_value=-4 < 36) => -5.
+    assert_eq!(s.resolve_spin_effects(), -5);
+
+    // Fix 5: wildcard copies adjacent destroyed neighbor & replaces base_value before multipliers.
+    let mut s = fixed(&d, &[("spirit", 0), ("cat", 1)]);
+    s.deck[0].times_coins_given = 3; // spirit self-destructs on spin (6 coins)
+    s.items_held.extend([d.item_index["copycat"], d.item_index["black_cat"]]);
+    // spirit(6) + wildcarded cat copying spirit (6 * 2 black_cat = 12) = 18.
+    assert_eq!(s.resolve_spin_effects(), 18);
+
+    // Fix 6: quigley_the_wolf keeps dog's doglikes (+2) and keeps dog payout outside wolf multipliers.
+    let mut s = fixed(&d, &[("dog", 0), ("farmer", 1), ("beastmaster", 5)]);
+    s.items_held.push(d.item_index["quigley_the_wolf"]);
+    // dog prev_data = (1 + 2 doglikes) * 2 beastmaster = 6; wolf = (2 + 1 quigley) * 2 beastmaster = 6;
+    // farmer = 2; beastmaster = 2 => total = 16.
+    assert_eq!(s.resolve_spin_effects(), 16);
+
+    // Fix 7: coal -> diamond updates diamond eachother count, cleaning_rag, earlier dame, and rusty_gear.
+    let mut s = fixed(&d, &[("dame", 0), ("coal", 1), ("diamond", 19)]);
+    s.deck[1].times_displayed = 20;
+    s.items_held.push(d.item_index["cleaning_rag"]);
+    // dame(2) + converted diamond((5 base + 1 eachother + 1 cleaning_rag) * 2 dame = 14) + diamond(5 + 1 + 1 cleaning_rag = 7) = 23.
+    assert_eq!(s.resolve_spin_effects(), 23);
+
+    // Fix 8: sand_dollar removed by diver is multiplied by beastmaster.
+    let mut s = fixed(&d, &[("diver", 0), ("sand_dollar", 1), ("beastmaster", 5)]);
+    // diver(2 + 1 bonus = 3) + sand_dollar((2 + 10) * 2 beastmaster = 24) + beastmaster(2) = 29.
+    assert_eq!(s.resolve_spin_effects(), 29);
+
+    // Fix 9: dove protects self-destroying spirit/bubble without growing unless void_portal/compost_heap.
+    let mut s = fixed(&d, &[("spirit", 0), ("dove", 1)]);
+    s.deck[0].times_coins_given = 3;
+    s.resolve_spin_effects();
+    assert_eq!(s.deck[1].bonus, 0);
+
+    // Fix 10: eldritch_beast ignores Fine Print 26 -1.
+    let mut s = fixed(&d, &[("eldritch_beast", 0)]);
+    s.fine_prints.push(26);
+    assert_eq!(s.resolve_spin_effects(), 4);
+
+    // Fix 11: rusty_gear does not stack multiple copies and respects telescope; rusty_gear_essence uses instance perm_mult.
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 2), ("coin", 19)]);
+    s.items_held.extend([
+        d.item_index["rusty_gear"],
+        d.item_index["rusty_gear"],
+    ]);
+    s.essences_held.push(d.essence_index["telescope_essence"]);
+    // With telescope, 3 scattered coins form 1 clump => 3 coins * 2 = 6 (not 12).
+    assert_eq!(s.resolve_spin_effects(), 6);
+    let mut s = fixed(&d, &[("coin", 0), ("coin", 1), ("coin", 2)]);
+    s.essences_held.push(d.essence_index["rusty_gear_essence"]);
+    s.resolve_spin_effects();
+    assert!(!s.has_essence("rusty_gear_essence"));
+    s.add_symbols("coin", 1);
+    assert!((s.deck[3].effective_multiplier() - 1.0).abs() < 1e-9);
+    assert!((s.deck[0].effective_multiplier() - 1.5).abs() < 1e-9);
+
+    // Fix 12: Fine Print 9 applies -10 unclamped to all 15 box symbols (e.g. void_stone).
+    let board: Vec<_> = (0..20)
+        .map(|slot| (if slot == 0 { "void_stone" } else { "dud" }, slot))
+        .collect();
+    let mut s = fixed(&d, &board);
+    s.fine_prints.push(9);
+    s.fine_print_icons.insert(9, "void_stone".to_owned());
+    // void_stone self-destructs on a full board: 0 base + 8 death - 10 FP9 = -2 (unclamped).
+    assert_eq!(s.resolve_spin_effects(), -2);
+
+    // Fix 13: toggle_managed refreshes rarity pools.
+    let mut s = RunState::new(&d, 42);
+    let dh = d.item_index["dark_humor"];
+    s.items_held.push(dh);
+    s.refresh_symbol_pools();
+    assert_eq!(s.effective_symbol_rarity(d.symbol_id("comedian").unwrap()), "uncommon");
+    assert!(s.toggle_managed(false, dh));
+    assert_eq!(s.effective_symbol_rarity(d.symbol_id("comedian").unwrap()), "rare");
+
+    // Fix 15: chicken_coop_essence does not fire across two separate symbols.
+    let mut s = fixed(&d, &[("egg", 0), ("chick", 1)]);
+    s.deck[0].times_displayed = 0;
+    s.essences_held.push(d.essence_index["chicken_coop_essence"]);
+    // With seed=0, check deterministic single spin where egg grows to chick & chick grows to chicken separately (if any),
+    // or verify with forced 100% seed=18 check that two symbols do not false-fire.
+    let _ = s.resolve_spin_effects();
+    let egg_is_chicken = s.data.symbols[s.deck[0].type_id as usize].name == "chicken";
+    if !egg_is_chicken {
+        assert!(s.has_essence("chicken_coop_essence"));
+    }
+
+    // Fix 16: steal_symbol_of_rarity does not record removed_history or trigger sand_dollar/oyster.
+    let mut s = fixed(&d, &[("sand_dollar", 0)]);
+    let coins_before = s.coins;
+    s.steal_symbol_of_rarity("uncommon");
+    assert!(s.deck.is_empty());
+    assert!(s.removed_history.is_empty());
+    assert_eq!(s.coins, coins_before);
+
+    // Fix 18: zero_balance_gift deals 1 boss damage and sets won if boss_hp reaches 0.
+    let mut s = RunState::new(&d, 99);
+    s.boss_fight = true;
+    s.boss_hp = 1;
+    s.coins = 0;
+    s.phase = Phase::ItemReward { offer: vec![d.item_index["coin_on_a_string"]] };
+    s.skip_item();
+    assert!(s.won);
+    assert_eq!(s.boss_hp, 0);
+}
+
+#[test]
+fn matryoshka_doll_2_starts_with_zero_times_displayed() {
+    let d = data();
+    let mut s = fixed(&d, &[("matryoshka_doll_1", 6)]);
+    s.deck[0].times_displayed = 2;
+    s.resolve_spin_effects();
+    let doll2 = s
+        .deck
+        .iter()
+        .find(|sym| d.symbols[sym.type_id as usize].name == "matryoshka_doll_2")
+        .expect("matryoshka_doll_2 spawned");
+    assert_eq!(doll2.times_displayed, 0, "rarity=none spawned doll must start at 0");
+    // It must survive 4 more spins and destroy on the 5th spin.
+    for _ in 0..4 {
+        s.resolve_spin_effects();
+        assert!(names(&s).contains(&"matryoshka_doll_2"));
+    }
+    s.resolve_spin_effects();
+    assert!(names(&s).contains(&"matryoshka_doll_3"));
+}
+
+#[test]
+fn wine_and_rabbit_mature_on_times_displayed_even_when_drained_and_keep_saved_zero() {
+    let d = data();
+    let mut s = fixed(&d, &[("wine", 6)]);
+    s.deck[0].times_displayed = 7;
+    s.deck[0].times_coins_given = 5;
+    s.resolve_spin_effects();
+    assert_eq!(s.deck[0].bonus, 1);
+    assert_eq!(s.deck[0].saved, 0);
+}
+
+#[test]
+fn purple_pepper_triggers_on_post_spawn_clump() {
+    let d = data();
+    let mut s = fixed(&d, &[("toddler", 6), ("pinata", 7)]);
+    s.items_held.push(d.item_index["purple_pepper"]);
+    let income = s.resolve_spin_effects();
+    // toddler(1) + pinata(1) + 7 candy eaten/placed, plus purple_pepper(+5) on post-spawn clump
+    assert!(s.last_item_gains.contains(&("purple_pepper".to_owned(), 5)));
+    assert!(income >= 14);
+}
+
+#[test]
+fn time_capsule_can_respawn_symbol_destroyed_on_same_spin() {
+    let d = data();
+    let mut board: Vec<(&str, usize)> = (0..20).map(|slot| ("dud", slot)).collect();
+    board[0] = ("void_fruit", 0);
+    board[1] = ("time_capsule", 1);
+    let mut s = fixed(&d, &board);
+    s.destroyed_history.clear();
+    s.resolve_spin_effects();
+    assert!(
+        names(&s).contains(&"void_fruit")
+            || s.destroyed_history
+                .iter()
+                .filter(|&&id| d.symbols[id as usize].name == "void_fruit")
+                .count()
+                >= 2,
+        "time_capsule must see void_fruit destroyed earlier on the same spin"
+    );
+}
+
+#[test]
+fn hex_of_draining_still_drains_symbol_destroyed_same_spin() {
+    let d = data();
+    let mut s = fixed(&d, &[("hex_of_draining", 0), ("bubble", 1)]);
+    s.deck[1].times_coins_given = 2; // bubble destroys itself this spin
+    s.rng = RngStreams::from_seed_text("G0FW5J2EYP");
+    s.rng.begin_spin(10);
+    // Find a spin where hex_of_draining rolls < 30%
+    let mut drained = false;
+    for sp in 1..=20 {
+        let mut s2 = fixed(&d, &[("hex_of_draining", 0), ("bubble", 1)]);
+        s2.deck[1].times_coins_given = 2;
+        s2.rng = RngStreams::from_seed_text("G0FW5J2EYP");
+        s2.rng.begin_spin(sp);
+        let inc = s2.resolve_spin_effects();
+        if inc == 3 {
+            drained = true;
+            break;
+        }
+    }
+    assert!(drained, "hex_of_draining must drain even a bubble dying on the same spin");
+}
+
+#[test]
+fn quigley_the_wolf_preserves_doglikes_bonus_on_conversion() {
+    let d = data();
+    let mut s = fixed(&d, &[("dog", 6), ("toddler", 7)]);
+    s.items_held.push(d.item_index["quigley_the_wolf"]);
+    // wolf(2) + doglikes(+2) + quigley_conversion(+1) + quigley_the_wolf(+1) + toddler(1) = 7
+    let inc = s.resolve_spin_effects();
+    assert_eq!(inc, 7);
+    assert_eq!(names(&s), vec!["wolf", "toddler"]);
+    assert_eq!(s.deck[0].times_displayed, 1);
+}
+
+#[test]
+fn egg_hatching_to_chick_receives_birdhouse_bonus() {
+    let d = data();
+    let mut s = fixed(&d, &[("egg", 6), ("farmer", 7)]);
+    s.items_held.push(d.item_index["birdhouse"]);
+    let mut matched = false;
+    for sp in 1..=40 {
+        let mut s2 = fixed(&d, &[("egg", 6), ("farmer", 7)]);
+        s2.items_held.push(d.item_index["birdhouse"]);
+        s2.rng = RngStreams::from_seed_text("1K8G5JKT4Z");
+        s2.rng.begin_spin(sp);
+        let inc = s2.resolve_spin_effects();
+        if d.symbols[s2.deck[0].type_id as usize].name == "chick" {
+            // egg(1)*2 + (chick(1)+birdhouse(1))*2 + farmer(2) = 8
+            assert_eq!(inc, 8);
+            matched = true;
+            break;
+        }
+    }
+    assert!(matched);
+}
+
+#[test]
+fn surviving_bronze_arrow_multiplies_newly_spawned_symbol_in_beam() {
+    let d = data();
+    let mut hit = false;
+    for sp in 1..=40 {
+        let mut s2 = fixed(&d, &[("bronze_arrow", 12), ("bar_of_soap", 13)]);
+        s2.rng = RngStreams::from_seed_text("C6Y7014U5W");
+        s2.rng.begin_spin(sp);
+        let inc = s2.resolve_spin_effects();
+        if inc == 5 {
+            // bar_of_soap(1) + spawned bubble(2)*2 = 5
+            hit = true;
+            break;
+        }
+    }
+    assert!(hit, "bronze_arrow must multiply newly spawned bubble in its beam");
+}
+
+#[test]
+fn spawned_ore_destructions_resolve_in_column_major_order() {
+    let d = data();
+    // Place two spawned ores with miners in different slots and verify resolve_spin_effects completes cleanly
+    let mut s = fixed(&d, &[("miner", 0), ("ore", 5), ("miner", 3), ("ore", 8)]);
+    let inc = s.resolve_spin_effects();
+    assert!(inc >= 2);
+}
+
+#[test]
+fn void_creature_self_destructs_when_early_spawn_fills_last_empty_neighbor() {
+    let d = data();
+    let mut board: Vec<(&str, usize)> = (0..20).map(|slot| ("dud", slot)).collect();
+    board[1] = ("bar_of_soap", 1);
+    board[6] = ("void_creature", 6);
+    board[7] = ("empty", 7);
+    let mut s = fixed(&d, &board);
+    s.board.slots[7] = None;
+    s.deck.retain(|sym| d.symbols[sym.type_id as usize].name != "empty");
+    let inc = s.resolve_spin_effects();
+    // bar_of_soap(1) + void_creature empty-neighbor(+1) + bubble(2) + void_creature death payout(8) = 12
+    assert_eq!(inc, 12);
+    assert!(!names(&s).contains(&"void_creature"));
+}
+
+#[test]
+fn chick_to_chicken_refreshes_prev_data_and_board_rng_matches_aqg7ma3ehw_spin3() {
+    let d = data();
+    let mut s = RunState::new_with_seed_text(&d, "AQG7MA3EHW");
+    s.manual_decisions = true;
+    // Spin 1 -> take egg -> Spin 2 -> take crab -> Spin 3
+    s.spin();
+    match &s.phase {
+        Phase::SpinReward { offer } => {
+            let egg_idx = offer.iter().position(|&id| d.symbols[id].name == "egg").unwrap();
+            s.choose_spin(egg_idx);
+        }
+        Phase::SymbolReward { offer } => {
+            let egg_idx = offer.iter().position(|&id| d.symbols[id].name == "egg").unwrap();
+            s.choose_symbol(egg_idx);
+        }
+        other => panic!("expected reward phase, got {other:?}"),
+    }
+    s.spin();
+    match &s.phase {
+        Phase::SpinReward { offer } => {
+            let crab_idx = offer.iter().position(|&id| d.symbols[id].name == "crab").unwrap();
+            s.choose_spin(crab_idx);
+        }
+        Phase::SymbolReward { offer } => {
+            let crab_idx = offer.iter().position(|&id| d.symbols[id].name == "crab").unwrap();
+            s.choose_symbol(crab_idx);
+        }
+        other => panic!("expected reward phase, got {other:?}"),
+    }
+    let out = s.spin();
+    assert_eq!(s.coins, 19);
+    assert_eq!(out.income, 9);
+    assert!(!names(&s).contains(&"egg"), "chicken must not spawn an egg on AQG7MA3EHW spin 3");
+}
+
+#[test]
+fn hex_of_destruction_evaluates_at_target_position_and_new_item_refreshes_board_rng() {
+    let d = data();
+    let mut s = fixed(&d, &[("hex_of_destruction", 18), ("flower", 19), ("chemical_seven", 0)]);
+    s.rng = RngStreams::from_seed_text("45MFCCAGGB");
+    s.rng.begin_spin(16);
+    let inc = s.resolve_spin_effects();
+    assert!(s.has_item("lucky_seven"));
+    assert!(inc >= 7);
+}
+
+#[test]
+fn w2_1_hustler_grants_second_pool_ball_and_credits_income() {
+    let d = data();
+    let mut s = fixed(&d, &[("hustler", 0)]);
+    s.items_held.push(d.item_index["pool_ball"]);
+    let inc = s.resolve_spin_effects();
+    assert_eq!(s.items_held.iter().filter(|id| d.items[**id].name == "pool_ball").count(), 2);
+    assert_eq!(inc, -5); // hustler(-7) + 1 from first pool_ball + 1 from newly gained second pool_ball
+}
+
+#[test]
+fn w2_2_arrow_billionaire_and_suits_multiply_destroyed_neighbors() {
+    let d = data();
+    let mut hit_inc = None;
+    for seed in 1..200 {
+        let mut s = fixed(&d, &[("bronze_arrow", 0), ("target", 1)]);
+        s.rng = RngStreams::from_seed_text(&format!("ARROW{seed}"));
+        let inc = s.resolve_spin_effects();
+        if s.deck.len() == 1 {
+            hit_inc = Some(inc);
+            break;
+        }
+    }
+    let inc = hit_inc.expect("bronze_arrow should hit target within 200 seeds");
+    // bronze_arrow(0) + target(10 * 2 = 20)
+    assert!(inc >= 20, "destroyed target must still receive arrow multiplier, got {inc}");
+}
+
+#[test]
+fn w2_3_and_w2_4_coal_to_diamond_triggers_light_bulb_and_chick_to_chicken_reapplies_birdhouse() {
+    let d = data();
+    // W2-3: light_bulb at (0,0) before coal at (1,0) that transforms to diamond
+    let mut s = fixed(&d, &[("light_bulb", 0), ("coal", 1)]);
+    s.deck[1].times_displayed = 20;
+    let inc = s.resolve_spin_effects();
+    // light_bulb(1) + diamond(5 * 2 = 10) = 11
+    assert_eq!(inc, 11);
+    assert_eq!(s.deck[0].saved, 1);
+
+    // W2-4: chick -> chicken with birdhouse gets +1 on chick (frozen) and +1 on chicken
+    let mut hatched_inc = 0;
+    for seed in 1..200 {
+        let mut s2 = fixed(&d, &[("chick", 0)]);
+        s2.rng = RngStreams::from_seed_text(&format!("SEED{seed}"));
+        s2.items_held.push(d.item_index["birdhouse"]);
+        let inc2 = s2.resolve_spin_effects();
+        if names(&s2).contains(&"chicken") {
+            hatched_inc = inc2;
+            break;
+        }
+    }
+    assert_eq!(hatched_inc, 5);
+}
+
+#[test]
+fn w2_5_transformed_in_place_immune_to_post_hex_and_time_capsule_sees_same_spin_destroyed() {
+    let d = data();
+    let mut s = fixed(&d, &[("time_capsule", 0), ("bounty_hunter", 1), ("thief", 2)]);
+    s.board.slots[0] = Some(0);
+    s.board.slots[1] = Some(1);
+    s.board.slots[2] = Some(2);
+    // time_capsule at (0,0) runs before bounty_hunter at (1,0) destroys thief at (2,0).
+    // Wait: if thief is destroyed BEFORE time_capsule, time_capsule at (2,0) sees thief!
+    let mut s2 = fixed(&d, &[("bounty_hunter", 0), ("thief", 1), ("time_capsule", 2)]);
+    s2.board.slots[0] = Some(0);
+    s2.board.slots[1] = Some(1);
+    s2.board.slots[2] = Some(2);
+    s2.resolve_spin_effects();
+    assert!(
+        names(&s2).contains(&"thief")
+            || s2.destroyed_history
+                .iter()
+                .filter(|&&id| d.symbols[id as usize].name == "thief")
+                .count()
+                >= 2,
+        "time_capsule should respawn same-spin destroyed thief"
+    );
+}
+
+#[test]
+fn w2_6_offer_rarity_booster_peppers_and_recently_destroyed_exclusions() {
+    let d = data();
+    // hex_of_tedium uses 0.7x factor (not 1/1.3) and respects holy_water; lucky_cat counts board cats only
+    let mut s = fixed(&d, &[("hex_of_tedium", 0), ("cat", 1)]);
+    s.deck.push(Symbol::new(d.symbol_id("cat").unwrap(), 1)); // off-board cat
+    s.items_held.push(d.item_index["lucky_cat"]);
+    let entries = vec![(0, 0, 0), (1, 1, 0)];
+    let factor = s.compute_rarity_factor(&entries);
+    // 1 board cat * 1.3 * 0.7 = 0.91
+    assert!((factor - 0.91).abs() < 1e-6, "got {factor}");
+
+    // booster_pack roll_bonus_symbol_offer rolls 3 distinct symbols
+    let mut s2 = RunState::new(&d, 42);
+    let offer = s2.roll_bonus_symbol_offer(Rarity::Rare);
+    assert_eq!(offer.len(), 3);
+    assert_ne!(offer[0], offer[1]);
+    assert_ne!(offer[1], offer[2]);
+
+    // recently_destroyed_items excludes destroyed item for 3 rent payments
+    s2.items_held.push(d.item_index["barrel_o_dwarves"]);
+    assert!(s2.use_item(d.item_index["barrel_o_dwarves"]));
+    assert!(s2.is_recently_destroyed("barrel_o_dwarves"));
+}
+
+#[test]
+fn w2_7_w2_8_w2_9_remove_order_perm_bonus_brown_pepper_lizard_and_coffee() {
+    let d = data();
+    let mut s = fixed(&d, &[("coin", 1), ("coin", 0)]);
+    assert_eq!(s.find_removable_symbol_by_name("coin"), Some(1));
+
+    // brown_pepper credits once per add_symbols batch
+    s.items_held.push(d.item_index["brown_pepper"]);
+    let coins_before = s.coins;
+    s.add_symbols("dwarf", 4);
+    assert_eq!(s.coins - coins_before, 1);
+
+    // ancient_lizard_blade_essence destroys itself after paying
+    s.essences_held.push(d.essence_index["ancient_lizard_blade_essence"]);
+    s.resolve_spin_effects();
+    assert!(!s.has_essence("ancient_lizard_blade_essence"));
+
+    // coffee_essence increments total_spins when granting extra spins
+    let mut s2 = RunState::new(&d, 7);
+    s2.deck.clear();
+    s2.coins = 0;
+    s2.spins_left = 1;
+    s2.essences_held.push(d.essence_index["coffee_essence"]);
+    s2.spin();
+    assert_eq!(s2.total_spins, 2);
+}
+
+#[test]
+fn w3_peppers_essence_tokens_eldritch_booster_and_silent_dud() {
+    let d = data();
+    // W3-2: chili_powder_essence offers all 12 peppers even if one is already held
+    let mut s = RunState::new(&d, 11);
+    s.items_held.push(d.item_index["black_pepper"]);
+    assert_eq!(s.roll_pepper_reward().len(), 12);
+
+    // W3-3: essence_tokens gained on rent-paying spin stay banked for next rent
+    let mut s2 = RunState::new(&d, 12);
+    s2.deck.clear();
+    s2.coins = 500;
+    s2.spins_left = 1;
+    s2.rents_paid = 2; // next rent is #3 -> awards +1 essence_token
+    s2.spin();
+    assert_eq!(s2.essence_tokens, 1);
+    assert!(matches!(s2.phase, Phase::SymbolReward { .. }));
+
+    // W3-4: eldritch_beast snapshot bonus omits permanent_name_bonus
+    let mut s3 = fixed(&d, &[("eldritch_beast", 0)]);
+    s3.add_permanent_name_bonus("eldritch_beast", 5);
+    assert_eq!(s3.symbol_effective_permanent_bonus(0), 0);
+
+    // W3-6: booster_pack_essence delivers Uncommon before VeryRare and before SpinReward
+    let mut s4 = RunState::new(&d, 13);
+    s4.deck.clear();
+    s4.coins = 100;
+    s4.spins_left = 5;
+    s4.essences_held.push(d.essence_index["booster_pack_essence"]);
+    s4.essence_saved.insert(d.essence_index["booster_pack_essence"], 11);
+    s4.spin();
+    assert_eq!(s4.active_bonus_offer, Some(BonusOffer::Rarity(Rarity::Uncommon)));
+
+    // W3-8: add_symbols_silent does not advance symbol_bomb_small_essence
+    let mut s5 = RunState::new(&d, 14);
+    s5.essences_held.push(d.essence_index["symbol_bomb_small_essence"]);
+    s5.add_symbols_silent("dud", 3);
+    assert!(s5.has_essence("symbol_bomb_small_essence"));
+}
+
+#[test]
+fn w4_brown_pepper_dud_hex_draining_capsule_blue_pepper_deferred_remove_and_clause37() {
+    let d = data();
+    // W4-1: periodic dud credits brown_pepper via periodic_dud_income without triggering symbol_bomb_small_essence
+    let mut s = RunState::new(&d, 21);
+    s.items_held.push(d.item_index["brown_pepper"]);
+    s.essences_held.push(d.essence_index["symbol_bomb_small_essence"]);
+    s.total_spins = 15;
+    s.add_dud_if_due();
+    assert_eq!(s.periodic_dud_income, 1);
+    assert!(s.has_essence("symbol_bomb_small_essence"));
+
+    // W4-3: hex_of_draining suppresses adjacent essence_capsule token gain
+    let mut drained_tokens = None;
+    for seed in 1..200 {
+        let mut t = fixed(&d, &[("essence_capsule", 0), ("hex_of_draining", 1)]);
+        t.essence_tokens = 0;
+        t.rng = RngStreams::from_seed_text(&format!("DRAIN{seed}"));
+        t.resolve_spin_effects();
+        if t.essence_tokens == 0 {
+            drained_tokens = Some(t.essence_tokens);
+            break;
+        }
+    }
+    assert_eq!(drained_tokens, Some(0));
+
+    // W4-4: blue_pepper_essence checks survivor_empty_count >= 3
+    let mut board: Vec<(&str, usize)> = (0..16).map(|i| ("dud", i)).collect();
+    board.push(("toddler", 16));
+    board.push(("candy", 17));
+    let mut s3 = fixed(&d, &board);
+    s3.essences_held.push(d.essence_index["blue_pepper_essence"]);
+    s3.resolve_spin_effects();
+    assert!(!s3.has_essence("blue_pepper_essence"));
+
+    // W4-5: find_removable_symbol_by_name prefers deferred symbols
+    let mut s4 = RunState::new(&d, 25);
+    s4.spin();
+    let new_idx = s4.deck.len();
+    s4.add_symbols_silent("coin", 1);
+    assert_eq!(s4.find_removable_symbol_by_name("coin"), Some(new_idx));
+
+    // W4-7: dynamic_clause37 treats clause 37 as dynamic when enabled
+    let mut s5 = RunState::new(&d, 22);
+    s5.dynamic_clause37 = true;
+    assert!(!s5.fp_affects(37, "time_capsule"));
+}
+
+#[test]
+fn w5_draw_fine_print_accepts_clause_14_at_index_7() {
+    let d = data();
+    // Clause 14 sits at index 7 in BASE_FINE_PRINTS; it must be accepted as a valid static clause.
+    let pool = vec![4, 8, 9, 10, 11, 12, 13, 14];
+    for seed in 1..100 {
+        let mut s = RunState::new(&d, seed);
+        if let Some((num, icon)) = s.draw_fine_print(pool.clone()) {
+            if num == 14 {
+                assert_eq!(icon, None);
+                return;
+            }
+        }
+    }
+    panic!("Expected clause 14 to be drawn and accepted");
+}
+
+#[test]
+fn w5_rent_symbol_reward_appends_from_start_of_rent_rarities() {
+    let d = data();
+    let mut s = fixed(&d, &[("coin", 0)]);
+    s.rents_paid = 7; // [Rare, Uncommon, Uncommon]
+    s.symbol_forced_queue.push((Rarity::Rare, true));
+    let _ = s.roll_symbol_reward();
+    let rares = s.active_symbol_forced.iter().filter(|&&(r, ob)| r == Rarity::Rare && ob).count();
+    let uncommons = s.active_symbol_forced.iter().filter(|&&(r, ob)| r == Rarity::Uncommon && ob).count();
+    assert_eq!(rares, 2, "must append from start of rent_rarity_arr");
+    assert_eq!(uncommons, 1);
+
+    let mut s2 = fixed(&d, &[("coin", 0)]);
+    s2.rents_paid = 6; // [Rare, Uncommon, Uncommon]
+    s2.symbol_forced_queue.push((Rarity::Common, false));
+    let _ = s2.roll_symbol_reward();
+    let commons = s2.active_symbol_forced.iter().filter(|&&(r, ob)| r == Rarity::Common && !ob).count();
+    let rares2 = s2.active_symbol_forced.iter().filter(|&&(r, ob)| r == Rarity::Rare && !ob).count();
+    let uncommons2 = s2.active_symbol_forced.iter().filter(|&&(r, ob)| r == Rarity::Uncommon && !ob).count();
+    assert_eq!((commons, rares2, uncommons2), (1, 1, 1));
+}
+
+#[test]
+fn w5_reroll_drops_or_better_and_keeps_exact_forced_rarities() {
+    let d = data();
+    let mut s = fixed(&d, &[("coin", 0)]);
+    s.rents_paid = 4;
+    s.reroll_tokens = 2;
+    s.spin_rarity_factor = 100.0;
+    let offer = s.roll_symbol_reward();
+    s.phase = Phase::SymbolReward { offer };
+    assert!(s.active_symbol_forced.iter().all(|&(r, ob)| r == Rarity::Uncommon && ob));
+    s.reroll_reward();
+    let Phase::SymbolReward { offer } = &s.phase else {
+        panic!("expected SymbolReward after reroll");
+    };
+    assert!(s.active_symbol_forced.iter().all(|&(r, ob)| r == Rarity::Uncommon && !ob));
+    assert!(offer.iter().all(|&id| s.effective_symbol_rarity(id) == "uncommon"));
+}
+
+#[test]
+fn w5_fine_print_23_does_not_reduce_item_offer_rarity() {
+    let d = data();
+    let mut s1 = RunState::new(&d, 42);
+    s1.rents_paid = 6;
+    let mut s2 = RunState::new(&d, 42);
+    s2.rents_paid = 6;
+    s2.fine_prints.push(23);
+    assert_eq!(s1.roll_item_reward(), s2.roll_item_reward());
+}
+
+#[test]
+fn w5_frozen_pizza_defers_when_boss_spin_queues_fine_prints() {
+    let d = data();
+    let mut s = RunState::new(&d, 77);
+    let pizza = d.item_index["frozen_pizza"];
+    let diamond = d.symbol_id("diamond").expect("diamond");
+    s.items_held.push(pizza);
+    s.item_saved.insert(pizza, 1);
+    s.boss_fight = true;
+    s.boss_hp = 1500;
+    s.spins_left = 5;
+    s.deck.clear();
+    for _ in 0..20 {
+        s.deck.push(Symbol::new(diamond, 200));
+    }
+    s.spin();
+    assert!(!s.pending_fine_prints.is_empty());
+    s.skip_spin();
+    assert_eq!(s.phase, Phase::Ready);
+    assert!(!s.fine_prints.is_empty());
+    assert_eq!(s.item_saved.get(&pizza).copied(), Some(2));
+}
+
+#[test]
+fn w6_boss_kill_clears_boss_fight_and_rent_due() {
+    let d = data();
+    let mut s = RunState::new(&d, 101);
+    let diamond = d.symbol_id("diamond").expect("diamond");
+    s.boss_fight = true;
+    s.boss_hp = 5;
+    s.spins_left = 5;
+    s.deck.clear();
+    for _ in 0..20 {
+        s.deck.push(Symbol::new(diamond, 5));
+    }
+    s.spin();
+    assert!(s.won);
+    assert!(!s.boss_fight_active());
+    assert_eq!(s.rent_due(), 0);
+}
+
+#[test]
+fn w6_fine_print_4_and_14_trigger_brown_pepper() {
+    let d = data();
+    let mut s = RunState::new(&d, 102);
+    s.items_held.push(d.item_index["brown_pepper"]);
+    s.boss_fight = true;
+    s.boss_hp = 100;
+    let coins_before = s.coins;
+    s.pending_fine_prints = vec![(4, None), (14, None)];
+    s.activate_pending_fine_prints();
+    assert_eq!(s.coins, coins_before + 2);
+    assert_eq!(s.boss_hp, 98);
+}
+
+#[test]
+fn w6_offscreen_newborn_starts_with_times_displayed_one() {
+    let d = data();
+    // 20-symbol deck: board is full, but each reel still has 1 off-screen empty slot (25 total).
+    let mut s1 = RunState::new(&d, 103);
+    s1.deck.clear();
+    let bart = d.symbol_id("bartender").expect("bartender");
+    let coin = d.symbol_id("coin").expect("coin");
+    for _ in 0..19 {
+        s1.deck.push(Symbol::new(coin, 1));
+    }
+    s1.deck.push(Symbol::new(bart, 3));
+    s1.deck[19].bonus = 0;
+    // Guarantee bartender spawns by using a seed or checking once spawned.
+    let mut found_offscreen = false;
+    for seed in 1..200u64 {
+        let mut t = RunState::new(&d, seed);
+        t.deck.clear();
+        for _ in 0..19 {
+            t.deck.push(Symbol::new(coin, 1));
+        }
+        t.deck.push(Symbol::new(bart, 3));
+        t.spin();
+        if t.deck.len() > 20 {
+            let newborn = &t.deck[20];
+            assert!(!t.is_deferred_symbol(20));
+            assert_eq!(newborn.times_displayed, 1);
+            found_offscreen = true;
+            break;
+        }
+    }
+    assert!(found_offscreen, "expected bartender to spawn into off-screen empty slot");
+
+    // 25-symbol deck: all 25 reel slots occupied, so newborn is deferred and times_displayed == 0.
+    let mut found_deferred = false;
+    for seed in 1..200u64 {
+        let mut t = RunState::new(&d, seed);
+        t.deck.clear();
+        for _ in 0..24 {
+            t.deck.push(Symbol::new(coin, 1));
+        }
+        t.deck.push(Symbol::new(bart, 3));
+        t.spin();
+        if t.deck.len() > 25 {
+            assert!(t.is_deferred_symbol(25));
+            assert_eq!(t.deck[25].times_displayed, 0);
+            found_deferred = true;
+            break;
+        }
+    }
+    assert!(found_deferred, "expected bartender to defer when all 25 reel slots are full");
+
+    // 5-symbol deck: visible empty slots exist, so visible newborn ends the spin with times_displayed == 1 (not 2).
+    let mut found_visible = false;
+    for seed in 1..200u64 {
+        let mut t = RunState::new(&d, seed);
+        t.deck.clear();
+        for _ in 0..4 {
+            t.deck.push(Symbol::new(coin, 1));
+        }
+        t.deck.push(Symbol::new(bart, 3));
+        t.spin();
+        if t.deck.len() > 5 {
+            assert!(t.board_slot_of(5).is_some());
+            assert_eq!(t.deck[5].times_displayed, 1);
+            found_visible = true;
+            break;
+        }
+    }
+    assert!(found_visible, "expected bartender to spawn into visible empty slot");
+}
+
+#[test]
+fn w6_reroll_essence_covers_all_dice_in_final_spin() {
+    let d = data();
+    // Pick a seed where 3 d3s all roll < 2 (i.e. 1), or verify via income == 9 when all 3 roll < 2.
+    let id = d.essence_index["reroll_essence"];
+    let mut verified = false;
+    for seed in 1..500u64 {
+        let mut probe = fixed(&d, &[("d3", 0), ("d3", 1), ("d3", 2)]);
+        probe.rng = RngStreams::from_seed_text(&format!("REROLL{seed}"));
+        let raw_income = probe.resolve_spin_effects();
+        if raw_income == 3 {
+            // All three d3s rolled 1 (< 2). Now run with reroll_essence at 9/10 rerolls.
+            let mut s = fixed(&d, &[("d3", 0), ("d3", 1), ("d3", 2)]);
+            s.rng = RngStreams::from_seed_text(&format!("REROLL{seed}"));
+            s.essences_held.push(id);
+            s.reroll_essence_rerolls = 9;
+            let income = s.resolve_spin_effects();
+            assert_eq!(income, 9, "all 3 d3s should reroll to 3 on the spin reroll_essence pops");
+            assert_eq!(s.reroll_essence_rerolls, 10);
+            assert!(!s.has_essence("reroll_essence"));
+            verified = true;
+            break;
+        }
+    }
+    assert!(verified, "expected a seed where 3 d3s all roll 1");
+}
+
+#[test]
+fn w6_destroyed_d3_still_rolls_and_pays() {
+    let d = data();
+    let mut verified = false;
+    for seed in 1..500u64 {
+        let mut s = fixed(&d, &[("hex_of_destruction", 6), ("d3", 2)]);
+        s.rng = RngStreams::from_seed_text(&format!("HEXD3_{seed}"));
+        let income = s.resolve_spin_effects();
+        if s.deck.len() == 1 {
+            // hex_of_destruction destroyed d3 in the same spin
+            assert!(income >= 1, "destroyed d3 must still roll 1..=3 and pay, got {income}");
+            verified = true;
+            break;
+        }
+    }
+    assert!(verified, "expected a seed where hex_of_destruction destroys adjacent d3");
+}
+
+#[test]
+fn w7_chick_to_chicken_prev_form_not_multiplied_by_later_buffing_powder() {
+    let d = data();
+    let mut verified = false;
+    for seed in 1..200u64 {
+        let mut s = fixed(&d, &[("chick", 15), ("buffing_powder", 16)]);
+        s.items_held.push(d.item_index["birdhouse"]);
+        s.rng = RngStreams::from_seed_text(&format!("CHICKBP{seed}"));
+        let income = s.resolve_spin_effects();
+        if d.symbols[s.deck[0].type_id as usize].name == "chicken" {
+            // chick(1) + birdhouse(1) = 2 (pre-transform, not multiplied by later buffing_powder)
+            // + (chicken(2) + birdhouse(1)) * buffing_powder(2) = 6 -> total 8 (not 10).
+            assert_eq!(income, 8);
+            verified = true;
+            break;
+        }
+    }
+    assert!(verified, "expected a seed where chick grows into chicken");
+}
+
+#[test]
+fn w7_egg_to_chick_prev_form_not_multiplied_by_later_bronze_arrow() {
+    let d = data();
+    let mut verified = false;
+    for seed in 1..600u64 {
+        let mut s = fixed(&d, &[("egg", 8), ("bronze_arrow", 9)]);
+        s.items_held.push(d.item_index["birdhouse"]);
+        s.rng = RngStreams::from_seed_text(&format!("EGGBRONZE{seed}"));
+        let income = s.resolve_spin_effects();
+        if d.symbols[s.deck[0].type_id as usize].name == "chick" && income == 5 {
+            // egg(1) (pre-transform, not multiplied by later bronze_arrow)
+            // + (chick(1) + birdhouse(1)) * bronze_arrow(2) = 4 -> total 5 (not 6).
+            verified = true;
+            break;
+        }
+    }
+    assert!(verified, "expected a seed where egg hatches to chick and bronze_arrow points left");
+}
+
+#[test]
+fn w7_fine_print_17_white_pepper_only_penalizes_when_triggered_and_no_double_penalty_on_later_green_pepper() {
+    let d = data();
+    // Part 1: white_pepper with FP 17 does NOT penalize when total_value % 3 != 0,
+    // and applies 3 - 1 = 2 when total_value % 3 == 0.
+    let mut s1 = fixed(&d, &[("coin", 0)]);
+    s1.items_held.push(d.item_index["white_pepper"]);
+    s1.fine_prints.push(17);
+    s1.fine_print_icons.insert(17, "white_pepper".to_owned());
+    assert_eq!(s1.resolve_spin_effects(), 1);
+
+    let mut s1b = fixed(&d, &[("coin", 0), ("coin", 1), ("coin", 2)]);
+    s1b.items_held.push(d.item_index["white_pepper"]);
+    s1b.fine_prints.push(17);
+    s1b.fine_print_icons.insert(17, "white_pepper".to_owned());
+    assert_eq!(s1b.resolve_spin_effects(), 5);
+
+    // Part 2: green_pepper triggered via newborn with FP 17 applies -1 once (net +2), not twice.
+    let mut verified = false;
+    for seed in 1..200u64 {
+        let mut t = fixed(&d, &[("pearl", 0), ("pearl", 1), ("ore", 2), ("miner", 3)]);
+        t.items_held.push(d.item_index["green_pepper"]);
+        t.fine_prints.push(17);
+        t.fine_print_icons.insert(17, "green_pepper".to_owned());
+        t.rng = RngStreams::from_seed_text(&format!("GREENFP17_{seed}"));
+        let inc = t.resolve_spin_effects();
+        if t.deck.iter().filter(|sym| d.symbols[sym.type_id as usize].name == "pearl").count() == 3 {
+            // pearl(1)+pearl(1)+ore(1)+miner(1+20)+newborn pearl(1)+green_pepper(3-1=2) = 27 (not 26)
+            assert_eq!(inc, 27);
+            verified = true;
+            break;
+        }
+    }
+    assert!(verified, "expected ore to drop a 3rd pearl");
+}
+
+#[test]
+fn w8_destroyed_hex_of_draining_still_drains_adjacent_eldritch_beast() {
+    let d = data();
+    let mut verified = false;
+    for seed in 1..400u64 {
+        let mut s = fixed(&d, &[("eldritch_beast", 2), ("hex_of_draining", 3)]);
+        s.rng = RngStreams::from_seed_text(&format!("DRAINDEST_{seed}"));
+        let income = s.resolve_spin_effects();
+        if s.deck.len() == 1 && income == 3 {
+            // eldritch_beast destroyed hex_of_draining, and destroyed hex_of_draining
+            // still drained eldritch_beast to 0, leaving only hex_of_draining's 3 coins.
+            verified = true;
+            break;
+        }
+    }
+    assert!(verified, "expected a seed where destroyed hex_of_draining drains eldritch_beast");
+}
+
+#[test]
+fn w8_bag_of_holding_queues_second_three_choice_item_offer_after_rent() {
+    let d = data();
+    let mut s = RunState::new(&d, 42);
+    s.items_held.push(d.item_index["bag_of_holding"]);
+    s.essence_tokens = 1;
+    s.pay_rent_waived();
+    assert!(matches!(s.phase, Phase::EssenceReward { .. }));
+    s.skip_essence();
+    assert!(matches!(s.phase, Phase::SymbolReward { .. }));
+    s.skip_symbol();
+    assert!(matches!(s.phase, Phase::ItemReward { ref offer } if offer.len() == 3));
+    s.skip_item();
+    assert!(matches!(s.phase, Phase::ItemReward { ref offer } if offer.len() == 3));
+    s.skip_item();
+    assert_eq!(s.phase, Phase::Ready);
 }

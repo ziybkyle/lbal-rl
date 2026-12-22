@@ -798,7 +798,7 @@ impl PolicyData {
             .unwrap_or(def.base_value as f64);
         let addition = self.item_addition(&def.name, &ctx.items);
         (base + symbol.bonus as f64 + addition)
-            * symbol.multiplier as f64
+            * symbol.effective_multiplier()
             * self.item_multiplier(&def.name, &ctx.items)
     }
 
