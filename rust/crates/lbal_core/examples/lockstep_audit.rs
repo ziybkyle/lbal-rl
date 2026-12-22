@@ -264,6 +264,30 @@ fn main() {
                         state.spin();
                     }
                 }
+                "queue_mid_spin" => {
+                    let ops = cmd["ops"].as_array().ok_or("missing ops array")?;
+                    for op in ops {
+                        let kind = op["op"].as_str().unwrap_or("");
+                        let essence = op["essence"].as_bool().unwrap_or(false);
+                        match kind {
+                            "oil_can" => {
+                                let col = op["col"].as_u64().ok_or("missing col")? as usize;
+                                state.manual_oil_can.push((essence, Some(col)));
+                            }
+                            "oil_can_deny" => {
+                                state.manual_oil_can.push((essence, None));
+                            }
+                            "swap" => {
+                                let a = op["a"].as_u64().ok_or("missing a")? as usize;
+                                let b = op["b"].as_u64().ok_or("missing b")? as usize;
+                                let slot_a = (a % 4) * 5 + (a / 4);
+                                let slot_b = (b % 4) * 5 + (b / 4);
+                                state.manual_swaps.push((essence, slot_a, slot_b));
+                            }
+                            other => return Err(format!("unknown mid-spin op: {other}")),
+                        }
+                    }
+                }
                 "state" => {}
                 other => return Err(format!("unknown cmd: {other}")),
             }

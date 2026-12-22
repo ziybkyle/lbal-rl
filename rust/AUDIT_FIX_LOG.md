@@ -410,3 +410,15 @@
     - 单元测试 **`375 passed; 0 failed; 1 ignored; 0 warnings`**（`lbal_core` 347 + `core` 26 + `rule_observations` 2）。
     - **`C1UXZ737EL` 直接转为整局一致**！
     - **整局完全一致：`29 -> 30 / 99`**（支持集 **`30 / 80`**，达成 **`>= 30`** 目标！），**金币未提前分歧：`53 / 99`**，**0 回归**。
+- **Wave-35 ~ Wave-40（Round-36 ~ Round-41，全面接入 `oil_can`/`swap` 全部 99/99 局）**：
+  - **`W35-1` `tax_evasion_essence` 单回合覆盖多个负值符号**：`state.rs` 的 `resolve_negative_value_effects` 改用 `tax_essence_applied: &mut HashSet<usize>` 按符号索引去重（对齐 `Item.0.gd:1661, 3054`），同一回合多个负值符号均享受 `+25` 抵消（并同步更新负值空格加值循环）。单测：`state::tests::tax_evasion_essence_covers_multiple_negative_symbols_in_same_spin`。
+  - **`W36-1` `crow` `-3` 提前触发 `tax_evasion_essence`**：`state.rs` 在首次 `resolve_negative_value_effects`（`birdhouse` `+1` 之前）对 `times_displayed + 1 >= threshold` 的 `crow` 提前扣 `-3`，并在主循环 `"crow"` 分支重置 `times_displayed = 0`。单测：`state::tests::crow_minus_three_triggers_tax_evasion_essence_before_birdhouse`（`D4WH6LT8S5` 从 s30 推进至 s50）。
+  - **`W37-1` 接入旋转中暂停交互 `oil_can` / `oil_can_deny` / `swap`**：`state.rs` 新增 `Board::respin_column`（对齐 `Pop-up.0.gd:3457-3511`）、`Board::swap_slots`（对齐 `Main.1.gd:465-492`）、`RunState::manual_oil_can` / `manual_swaps` / `manual_swap_essence_slots`；`lockstep_audit.rs` 新增 `queue_mid_spin` 指令。**99 / 99 局全流程支持（0 `unsupported_op`）**，`JW0PU4YWJA`、`MJQSMSUYU1`、`ZPTSEEPQPT` 3 局直接转整局一致（`30 -> 33 / 99`）。单测：`manual_oil_can_respins_chosen_column_and_multiplies_only_that_column`、`manual_swap_essence_swaps_board_slots_doubles_both_and_tracks_saved`。
+  - **`W38-1` `apply_oil_can` 充能阈值差一修正**：`*saved < threshold.max(1)`（第 5 次而非第 4 次触发）。单测：`state::tests::oil_can_triggers_on_fifth_spin_not_fourth`。
+  - **`W38-2` + `W39-1` + `W40-1` `bag_of_holding` / `bag_of_holding_essence` 连锁选物品延后激活 `fine_prints`**：`state.rs` 移除 `next_offer_phase` 内的过早激活，改为在 `choose_item` 与 `skip_item` 后执行 `activate_pending_fine_prints()`，使第二件物品弹窗前激活细则。单测：`state::tests::bag_of_holding_second_item_offer_activates_pending_fine_prints_after_first_item`。
+  - **`W38-3` `swapping_device_essence` `x2` 延续至同格新生符号**：`state.rs` 通过 `swap_essence_slot_mult` 传入 `apply_spawned_effects_with_mult`，新生符号落入已交换槽位保持 `x2`（`G7ZV65ADEZ` 转整局一致，`33 -> 34 / 99`）。单测：`state::tests::swapping_device_essence_doubles_newborn_landing_in_swapped_slot`。
+  - **`W39-2` `midas_bomb` 对相邻已摧毁符号也乘算 `x7`**：`state.rs` `"midas_bomb"` 分支对 `exits[*n] == SymbolExit::Destroyed` 的邻格仍乘算 `factor`（对齐 `Slot Icon.0.gd:4859`）。单测：`state::tests::midas_bomb_multiplies_already_destroyed_adjacent_symbols`（`B12RQHRBBL` 转整局一致，`34 -> 35 / 99`）。
+  - **Round-41 结果**（`D:\ai\xyfdsjb\rust_audit\diff_report_round41.json`）：
+    - 单元测试 **`383 passed; 0 failed; 1 ignored; 0 warnings`**（`lbal_core` 355 + `core` 26 + `rule_observations` 2）。
+    - **`WEZEU6LP93` 直接转为整局一致**！
+    - **整局完全一致：`36 / 99`**（支持集 **`36 / 99`，已覆盖全部 `oil_can`/`swap` 局，0 `unsupported_op`**），**金币未提前分歧：`42 / 99`**，**0 回归**。

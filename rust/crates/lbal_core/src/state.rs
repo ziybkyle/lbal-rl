@@ -314,6 +314,75 @@ impl Board {
         }
     }
 
+    fn respin_column(&mut self, col: usize, rng: &mut BetterLandlordRng) {
+        if col >= BOARD_COLS {
+            return;
+        }
+        let mut pool: Vec<Option<usize>> = std::mem::take(&mut self.reels[col]);
+        for r in 0..BOARD_COLS {
+            if r == col {
+                continue;
+            }
+            let mut keep_reels = Vec::with_capacity(self.reels[r].len());
+            let mut keep_pos = Vec::with_capacity(self.positions[r].len());
+            for (i, &entry) in self.reels[r].iter().enumerate() {
+                let pos = self.positions[r].get(i).copied().unwrap_or(-1);
+                let is_offscreen_non_empty =
+                    !(0..BOARD_ROWS as i32).contains(&pos) && pos != -1 && entry.is_some();
+                if is_offscreen_non_empty {
+                    pool.push(entry);
+                } else {
+                    keep_reels.push(entry);
+                    keep_pos.push(pos);
+                }
+            }
+            self.reels[r] = keep_reels;
+            self.positions[r] = keep_pos;
+        }
+        rng.shuffle(&mut pool);
+        let count = pool.len();
+        self.reels[col] = pool;
+        self.positions[col] = (0..count)
+            .map(|index| {
+                if count == 0 {
+                    -1
+                } else {
+                    ((index + col + 16) % count) as i32 - 1
+                }
+            })
+            .collect();
+        let mut onscreen_empties = Vec::new();
+        let mut offscreen_nons = Vec::new();
+        for (i, &entry) in self.reels[col].iter().enumerate() {
+            let pos = self.positions[col][i];
+            if (0..BOARD_ROWS as i32).contains(&pos) && entry.is_none() {
+                onscreen_empties.push(i);
+            } else if !(0..BOARD_ROWS as i32).contains(&pos) && entry.is_some() {
+                offscreen_nons.push(i);
+            }
+        }
+        for (e_idx, n_idx) in onscreen_empties.into_iter().zip(offscreen_nons.into_iter()) {
+            self.reels[col].swap(e_idx, n_idx);
+        }
+        self.sync_slots();
+    }
+
+    fn swap_slots(&mut self, slot_a: usize, slot_b: usize) {
+        if slot_a >= BOARD_SLOTS || slot_b >= BOARD_SLOTS || slot_a == slot_b {
+            return;
+        }
+        let (xa, ya) = (slot_a % BOARD_COLS, (slot_a / BOARD_COLS) as i32);
+        let (xb, yb) = (slot_b % BOARD_COLS, (slot_b / BOARD_COLS) as i32);
+        let ia = self.positions[xa].iter().position(|&p| p == ya);
+        let ib = self.positions[xb].iter().position(|&p| p == yb);
+        if let (Some(ia), Some(ib)) = (ia, ib) {
+            let tmp = self.reels[xa][ia];
+            self.reels[xa][ia] = self.reels[xb][ib];
+            self.reels[xb][ib] = tmp;
+            self.sync_slots();
+        }
+    }
+
     /// Exact Godot `shuffle_tiles()` for the base layout.
     pub fn deal(&mut self, deck: &[Symbol], rng: &mut BetterLandlordRng, data: &GameData) {
         self.flush_deferred();
@@ -726,6 +795,9 @@ pub struct RunState<'a> {
     spawner_spawns: i32,
     spawner_bonus_mult: f64,
     swapping_essence_swaps: i32,
+    pub manual_oil_can: Vec<(bool, Option<usize>)>,
+    pub manual_swaps: Vec<(bool, usize, usize)>,
+    manual_swap_essence_slots: Option<(usize, usize)>,
     item_offer_floor: Option<(Rarity, usize)>,
     symbol_forced_queue: Vec<(Rarity, bool)>,
     active_symbol_forced: Vec<(Rarity,bool)>,
@@ -871,6 +943,9 @@ impl<'a> RunState<'a> {
             spawner_spawns: 0,
             spawner_bonus_mult: 1.0,
             swapping_essence_swaps: 0,
+            manual_oil_can: Vec::new(),
+            manual_swaps: Vec::new(),
+            manual_swap_essence_slots: None,
             item_offer_floor: None,
             symbol_forced_queue: Vec::new(),
             active_symbol_forced: Vec::new(),
@@ -1161,13 +1236,23 @@ impl<'a> RunState<'a> {
         let copies = oil_cans.len() as i32;
         let saved = self.item_saved.entry(oil_cans[0]).or_insert(0);
         *saved += copies;
-        if *saved < (threshold - 1).max(1) {
+        if *saved < threshold.max(1) {
             return;
         }
         *saved -= threshold;
         let saved_value = *saved;
         self.item_saved.insert(oil_cans[0], saved_value);
-        if !self.manual_decisions {
+        if self.manual_decisions {
+            if let Some(pos) = self.manual_oil_can.iter().position(|(ess, _)| !*ess) {
+                if let (_, Some(col)) = self.manual_oil_can.remove(pos) {
+                    if col < BOARD_COLS {
+                        let mut oil_rng = self.rng.oil_can();
+                        self.board.respin_column(col, &mut oil_rng);
+                        self.spin_column_mult[col] *= multiplier;
+                    }
+                }
+            }
+        } else {
             self.respin_best_column(multiplier);
         }
     }
@@ -1227,13 +1312,28 @@ impl<'a> RunState<'a> {
                 def.values.get(1).copied().unwrap_or(2.0),
             )
         };
-        if !self.manual_decisions {
+        if self.manual_decisions {
+            if let Some(pos) = self.manual_oil_can.iter().position(|(ess, _)| *ess) {
+                if let (_, Some(col)) = self.manual_oil_can.remove(pos) {
+                    if col < BOARD_COLS {
+                        let mut oil_rng = self.rng.oil_can();
+                        self.board.respin_column(col, &mut oil_rng);
+                        self.spin_column_mult[col] *= multiplier;
+                    }
+                    let saved = self.essence_saved.entry(essence_id).or_insert(0);
+                    *saved += 1;
+                    if *saved >= need.max(1) {
+                        self.try_destroy_essence(essence_id);
+                    }
+                }
+            }
+        } else {
             self.respin_best_column(multiplier);
-        }
-        let saved = self.essence_saved.entry(essence_id).or_insert(0);
-        *saved += 1;
-        if *saved >= need.max(1) {
-            self.try_destroy_essence(essence_id);
+            let saved = self.essence_saved.entry(essence_id).or_insert(0);
+            *saved += 1;
+            if *saved >= need.max(1) {
+                self.try_destroy_essence(essence_id);
+            }
         }
     }
 
@@ -1727,7 +1827,17 @@ impl<'a> RunState<'a> {
         self.board.deal_current_reels(&self.deck, &mut reel_shuffle, self.data);
         self.apply_oil_can();
         self.apply_oil_can_essence();
-        if !self.manual_decisions {
+        self.manual_swap_essence_slots = None;
+        if self.manual_decisions {
+            let swaps = std::mem::take(&mut self.manual_swaps);
+            for (is_essence, slot_a, slot_b) in swaps {
+                self.board.swap_slots(slot_a, slot_b);
+                if is_essence {
+                    self.manual_swap_essence_slots = Some((slot_a, slot_b));
+                }
+            }
+            self.manual_oil_can.clear();
+        } else {
             self.apply_swapping_device();
         }
         let frozen_pizza_before: Option<(usize, i32, i32)> = self
@@ -3928,6 +4038,7 @@ impl<'a> RunState<'a> {
         tax_essence_bonus: Option<i32>,
         fp16_pen: i32,
         tax_item_applied: &mut HashSet<usize>,
+        tax_essence_applied: &mut HashSet<usize>,
         tax_essence_used: &mut bool,
         fp16_applied: &mut HashSet<usize>,
     ) {
@@ -3942,7 +4053,7 @@ impl<'a> RunState<'a> {
                 let (s2, m2) = self.spin_coin_components(index, x, spin_bonus, mult);
                 base_value = spawned_value(s2, m2) + prev_form_income[index];
             }
-            if base_value < 0 && !*tax_essence_used {
+            if base_value < 0 && tax_essence_applied.insert(index) {
                 if let Some(bonus) = tax_essence_bonus {
                     spin_bonus[index] += bonus;
                     *tax_essence_used = true;
@@ -3972,6 +4083,7 @@ impl<'a> RunState<'a> {
         let mut consumer_payouts: Vec<(usize, usize, i32, bool)> = Vec::new();
         let mut mult = vec![1.0f64; deck_len];
         let mut uncond_slot_mult = [1.0f64; BOARD_SLOTS];
+        let mut swap_essence_slot_mult = [1.0f64; BOARD_SLOTS];
         let mut exits = vec![SymbolExit::Present; deck_len];
         let mut transformed_in_place = vec![false; deck_len];
         let mut spawned: Vec<usize> = Vec::new();
@@ -4037,20 +4149,40 @@ impl<'a> RunState<'a> {
                     def.values.get(2).copied().unwrap_or(2.0),
                 )
             };
-            let mut ranked: Vec<(i32, usize)> = entries
-                .iter()
-                .map(|(index, _, _)| (self.deck[*index].current_value(self.data), *index))
-                .collect();
-            ranked.sort_unstable_by(|a, b| b.0.cmp(&a.0));
-            for (_, index) in ranked.into_iter().take(2) {
-                mult[index] *= factor;
-                if let Some(slot) = self.board_slot_of(index) {
-                    uncond_slot_mult[slot] *= factor;
+            if self.manual_decisions {
+                if let Some((sa, sb)) = self.manual_swap_essence_slots.take() {
+                    for slot in [sa, sb] {
+                        if slot < BOARD_SLOTS {
+                            if let Some(index) = self.board.slots[slot] {
+                                mult[index] *= factor;
+                            }
+                            uncond_slot_mult[slot] *= factor;
+                            swap_essence_slot_mult[slot] *= factor;
+                        }
+                    }
+                    self.swapping_essence_swaps += 1;
+                    *self.essence_saved.entry(essence_id).or_insert(0) += 1;
+                    if self.swapping_essence_swaps >= need.max(1) {
+                        self.try_destroy_essence(essence_id);
+                    }
                 }
-            }
-            self.swapping_essence_swaps += 1;
-            if self.swapping_essence_swaps >= need.max(1) {
-                self.try_destroy_essence(essence_id);
+            } else {
+                let mut ranked: Vec<(i32, usize)> = entries
+                    .iter()
+                    .map(|(index, _, _)| (self.deck[*index].current_value(self.data), *index))
+                    .collect();
+                ranked.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+                for (_, index) in ranked.into_iter().take(2) {
+                    mult[index] *= factor;
+                    if let Some(slot) = self.board_slot_of(index) {
+                        uncond_slot_mult[slot] *= factor;
+                        swap_essence_slot_mult[slot] *= factor;
+                    }
+                }
+                self.swapping_essence_swaps += 1;
+                if self.swapping_essence_swaps >= need.max(1) {
+                    self.try_destroy_essence(essence_id);
+                }
             }
         }
 
@@ -4260,8 +4392,25 @@ impl<'a> RunState<'a> {
             0
         };
         let mut tax_item_applied = HashSet::new();
+        let mut tax_essence_applied = HashSet::new();
         let mut tax_essence_used = false;
         let mut fp16_applied = HashSet::new();
+        let mut crow_penalized = HashSet::new();
+        for &(index, _, _) in &entries {
+            let def = &self.data.symbols[self.deck[index].type_id as usize];
+            if def.name == "crow" {
+                let fp12 = if self.fp_affects(12, "crow") {
+                    self.fp_value(12, 0) as u32
+                } else {
+                    0
+                };
+                let threshold = (def.values.get(1).copied().unwrap_or(4.0) as u32 + fp12).max(1);
+                if self.deck[index].times_displayed + 1 >= threshold {
+                    spin_bonus[index] += def.values.first().copied().unwrap_or(-3.0) as i32;
+                    crow_penalized.insert(index);
+                }
+            }
+        }
         self.resolve_negative_value_effects(
             &entries,
             &mult,
@@ -4271,6 +4420,7 @@ impl<'a> RunState<'a> {
             tax_essence_bonus,
             fp16_pen,
             &mut tax_item_applied,
+            &mut tax_essence_applied,
             &mut tax_essence_used,
             &mut fp16_applied,
         );
@@ -5231,6 +5381,10 @@ impl<'a> RunState<'a> {
                 "midas_bomb" => {
                     let factor = values.first().copied().unwrap_or(7.0) as i32;
                     for n in &neighbors {
+                        if exits[*n] == SymbolExit::Destroyed {
+                            mult[*n] *= factor as f64;
+                            continue;
+                        }
                         if exits[*n].is_gone() || cannot_destroy[*n] {
                             continue;
                         }
@@ -5677,8 +5831,13 @@ impl<'a> RunState<'a> {
                         }
                     }
                 }
-                "snail" | "sloth" | "turtle" | "owl" | "magpie" | "crow" => {
+                "snail" | "sloth" | "turtle" | "owl" | "magpie" => {
                     self.apply_slow_bonus(index, &name, &values, &mut spin_bonus);
+                }
+                "crow" => {
+                    if crow_penalized.contains(&index) {
+                        self.deck[index].times_displayed = 0;
+                    }
                 }
                 "robin_hood" => {
                     let flag_reduction = self
@@ -7330,6 +7489,7 @@ impl<'a> RunState<'a> {
             tax_essence_bonus,
             fp16_pen,
             &mut tax_item_applied,
+            &mut tax_essence_applied,
             &mut tax_essence_used,
             &mut fp16_applied,
         );
@@ -7396,7 +7556,7 @@ impl<'a> RunState<'a> {
                 if tax_relief > 0 {
                     empty_slot_bonus[slot] += tax_relief;
                 }
-                if empty_slot_bonus[slot] < 0 && !tax_essence_used {
+                if empty_slot_bonus[slot] < 0 {
                     if let Some(bonus) = tax_essence_bonus {
                         empty_slot_bonus[slot] += bonus;
                         tax_essence_used = true;
@@ -7614,7 +7774,7 @@ impl<'a> RunState<'a> {
             .map(|id| self.spin_essence_triggers.contains(id)).unwrap_or(false);
         let (post_removed, extra_added) =
             self.apply_spawned_effects_with_mult(&spawned_indices, &slot_state, &prior_one_time, &type_counts, destroyed_count,
-                &uncond_slot_mult, &drained_slots, &initial_fixed_coins, &wildcard_deltas, &shark_suit_slots, &mut full_board_rewarded, &mut purple_pepper_rewarded, &mut green_pepper_rewarded, &surviving_arrows, &void_birth_empty_neighbors, &mut income);        let later_deaths = &self.destroyed_history[history_before_spawn..];
+                &uncond_slot_mult, &swap_essence_slot_mult, &drained_slots, &initial_fixed_coins, &wildcard_deltas, &shark_suit_slots, &mut full_board_rewarded, &mut purple_pepper_rewarded, &mut green_pepper_rewarded, &surviving_arrows, &void_birth_empty_neighbors, &mut income);        let later_deaths = &self.destroyed_history[history_before_spawn..];
         let later_count = later_deaths.len() as i32;
         for &item_id in &self.items_held {
             let def = &self.data.items[item_id];
@@ -8381,6 +8541,7 @@ impl<'a> RunState<'a> {
             initial_counts,
             initial_destroyed,
             &[1.0; BOARD_SLOTS],
+            &[1.0; BOARD_SLOTS],
             &[false; BOARD_SLOTS],
             &[0; BOARD_SLOTS],
             &[None; BOARD_SLOTS],
@@ -8402,6 +8563,7 @@ impl<'a> RunState<'a> {
         initial_counts: &HashMap<u16,i32>,
         initial_destroyed: i32,
         uncond_slot_mult: &[f64; BOARD_SLOTS],
+        swap_essence_slot_mult: &[f64; BOARD_SLOTS],
         drained_slots: &[bool; BOARD_SLOTS],
         initial_fixed_coins: &[i32; BOARD_SLOTS],
         wildcard_deltas: &[Option<i32>; BOARD_SLOTS],
@@ -8472,9 +8634,11 @@ impl<'a> RunState<'a> {
                     0
                 };
             let x = slot_opt.map(|slot| slot % BOARD_COLS).unwrap_or(0);
+            let swap_mult = slot_opt.map(|slot| swap_essence_slot_mult[slot]).unwrap_or(1.0);
             let mult = self.deck[index].effective_multiplier()
                 * self.permanent_mult_for(def)
                 * self.spin_column_mult[x]
+                * swap_mult
                 * if slot_opt.is_some_and(|slot| wave_drained_slots[slot]) { 0.0 } else { 1.0 };
             states.insert(
                 index,
@@ -9124,9 +9288,11 @@ impl<'a> RunState<'a> {
                         0
                     };
                 let x = slot_opt.map(|slot| slot % BOARD_COLS).unwrap_or(0);
+                let swap_mult = slot_opt.map(|slot| swap_essence_slot_mult[slot]).unwrap_or(1.0);
                 let mult = self.deck[index].effective_multiplier()
                     * self.permanent_mult_for(def)
                     * self.spin_column_mult[x]
+                    * swap_mult
                     * if slot_opt.is_some_and(|slot| wave_drained_slots[slot]) { 0.0 } else { 1.0 };
                 states.insert(
                     index,
@@ -10449,6 +10615,7 @@ impl<'a> RunState<'a> {
         if let Some(item_id) = offer.get(option).copied() {
             self.grant_item(item_id);
         }
+        self.activate_pending_fine_prints();
         self.next_offer_phase(FollowUp::Ready);
         self.zero_balance_gift();
     }
@@ -10461,6 +10628,7 @@ impl<'a> RunState<'a> {
                 self.pending_bonus_items += self.data.essences[id].values[0] as i32;
                 self.try_destroy_essence(id);
             }
+            self.activate_pending_fine_prints();
             self.next_offer_phase(FollowUp::Ready);
             self.zero_balance_gift();
         }
@@ -14910,6 +15078,7 @@ mod tests {
             &HashMap::new(),
             0,
             &[1.0; BOARD_SLOTS],
+            &[1.0; BOARD_SLOTS],
             &[false; BOARD_SLOTS],
             &[0; BOARD_SLOTS],
             &[None; BOARD_SLOTS],
@@ -14951,6 +15120,7 @@ mod tests {
             &[0; BOARD_SLOTS],
             &HashMap::new(),
             0,
+            &[1.0; BOARD_SLOTS],
             &[1.0; BOARD_SLOTS],
             &[false; BOARD_SLOTS],
             &fixed,
@@ -15028,6 +15198,7 @@ mod tests {
             &[0; BOARD_SLOTS],
             &HashMap::new(),
             0,
+            &[1.0; BOARD_SLOTS],
             &[1.0; BOARD_SLOTS],
             &[false; BOARD_SLOTS],
             &[0; BOARD_SLOTS],
@@ -15173,12 +15344,13 @@ mod tests {
         let entries = vec![(0, 0, 0)];
         let prev_inc = vec![0];
         let mut tax_item = HashSet::new();
+        let mut tax_ess_applied = HashSet::new();
         let mut tax_ess = false;
         let mut fp16 = HashSet::new();
         bonus[0] = 0;
         s.resolve_negative_value_effects(
             &entries, &mult, &mut bonus, &prev_inc, 0, None, 1,
-            &mut tax_item, &mut tax_ess, &mut fp16,
+            &mut tax_item, &mut tax_ess_applied, &mut tax_ess, &mut fp16,
         );
         assert_eq!(bonus[0], -1);
         assert!(fp16.contains(&0));
@@ -15337,5 +15509,224 @@ mod tests {
             state_single.rng.fineprint().randf(),
             "activating FP 4 and FP 14 together must consume a single boss take_damage RNG burst"
         );
+    }
+
+    #[test]
+    fn tax_evasion_essence_covers_multiple_negative_symbols_in_same_spin() {
+        let data = data();
+        let mut state = RunState::new(&data, 40);
+        let magpie = data.symbol_id("magpie").expect("magpie");
+        let dud = data.symbol_id("dud").expect("dud");
+        state.deck.clear();
+        state.deck.push(Symbol::new(magpie, data.symbols[magpie].base_value));
+        state.deck.push(Symbol::new(magpie, data.symbols[magpie].base_value));
+        for _ in 0..18 {
+            state.deck.push(Symbol::new(dud, 0));
+        }
+        state
+            .essences_held
+            .push(data.essence_index["tax_evasion_essence"]);
+        state.spins_left = 10;
+        let outcome = state.spin();
+        assert_eq!(outcome.income, 48, "both magpies (-1) must receive +25 before essence destroys");
+        assert!(!state.has_essence("tax_evasion_essence"));
+    }
+
+    #[test]
+    fn crow_minus_three_triggers_tax_evasion_essence_before_birdhouse() {
+        let data = data();
+        let mut state = RunState::new(&data, 40);
+        let crow = data.symbol_id("crow").expect("crow");
+        let dud = data.symbol_id("dud").expect("dud");
+        state.deck.clear();
+        let mut c = Symbol::new(crow, data.symbols[crow].base_value);
+        c.times_displayed = 3;
+        state.deck.push(c);
+        for _ in 0..19 {
+            state.deck.push(Symbol::new(dud, 0));
+        }
+        state.items_held.push(data.item_index["birdhouse"]);
+        state
+            .essences_held
+            .push(data.essence_index["tax_evasion_essence"]);
+        state.spins_left = 10;
+        let outcome = state.spin();
+        assert_eq!(outcome.income, 25, "crow (2 - 3 = -1) must trigger tax_evasion_essence (+25) before birdhouse (+1)");
+        assert!(!state.has_essence("tax_evasion_essence"));
+    }
+
+    #[test]
+    fn manual_oil_can_respins_chosen_column_and_multiplies_only_that_column() {
+        let data = data();
+        let mut s = RunState::new(&data, 101);
+        s.manual_decisions = true;
+        let coin = data.symbol_id("coin").expect("coin");
+        s.deck.clear();
+        for _ in 0..20 {
+            s.deck.push(Symbol::new(coin, 1));
+        }
+        let oil_can = data.item_index["oil_can"];
+        s.items_held.push(oil_can);
+        s.item_saved.insert(oil_can, 4);
+        s.manual_oil_can.push((false, Some(2)));
+        s.spins_left = 10;
+        let outcome = s.spin();
+        // 16 coins * 1 + 4 coins in col 2 * 2 = 24
+        assert_eq!(outcome.income, 24);
+        assert_eq!(s.spin_column_mult, [1.0, 1.0, 2.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn manual_swap_essence_swaps_board_slots_doubles_both_and_tracks_saved() {
+        let data = data();
+        let mut s = RunState::new(&data, 202);
+        s.manual_decisions = true;
+        let pearl = data.symbol_id("pearl").expect("pearl");
+        let coin = data.symbol_id("coin").expect("coin");
+        s.deck.clear();
+        for _ in 0..19 {
+            s.deck.push(Symbol::new(coin, 1));
+        }
+        s.deck.push(Symbol::new(pearl, 1));
+        let ess = data.essence_index["swapping_device_essence"];
+        s.essences_held.push(ess);
+        s.spins_left = 10;
+        s.manual_swaps.push((true, 0, 19));
+        let outcome = s.spin();
+        // 18 symbols * 1 + 2 swapped slots * 2 = 22
+        assert_eq!(outcome.income, 22);
+        assert_eq!(s.essence_saved.get(&ess).copied().unwrap_or(0), 1);
+    }
+
+    #[test]
+    fn oil_can_triggers_on_fifth_spin_not_fourth() {
+        let data = data();
+        let mut s = RunState::new(&data, 102);
+        s.manual_decisions = true;
+        let coin = data.symbol_id("coin").expect("coin");
+        s.deck.clear();
+        for _ in 0..20 {
+            s.deck.push(Symbol::new(coin, 1));
+        }
+        let oil_can = data.item_index["oil_can"];
+        s.items_held.push(oil_can);
+        s.spins_left = 10;
+        for expected_saved in 1..=4 {
+            let outcome = s.spin();
+            assert_eq!(outcome.income, 20);
+            assert_eq!(s.spin_column_mult, [1.0; 5]);
+            assert_eq!(s.item_saved.get(&oil_can).copied().unwrap_or(0), expected_saved);
+            s.skip_spin();
+        }
+        s.manual_oil_can.push((false, Some(3)));
+        let outcome = s.spin();
+        assert_eq!(outcome.income, 24);
+        assert_eq!(s.spin_column_mult, [1.0, 1.0, 1.0, 2.0, 1.0]);
+        assert_eq!(s.item_saved.get(&oil_can).copied().unwrap_or(0), 0);
+    }
+
+    #[test]
+    fn bag_of_holding_second_item_offer_activates_pending_fine_prints_after_first_item() {
+        let data = data();
+        let mut s = RunState::new(&data, 77);
+        s.boss_fight = true;
+        s.boss_hp = 1000;
+        s.pending_fine_prints.push((24, None));
+        s.pending_bonus_items = 2;
+        s.next_offer_phase(FollowUp::Ready);
+        assert!(matches!(s.phase, Phase::ItemReward { .. }));
+        assert_eq!(s.pending_fine_prints.len(), 1, "first ItemReward must not activate pending fine prints");
+        assert!(!s.fine_prints.contains(&24));
+        s.skip_item();
+        assert!(matches!(s.phase, Phase::ItemReward { .. }));
+        assert!(s.pending_fine_prints.is_empty());
+        assert!(s.fine_prints.contains(&24));
+
+        // Also cover bag_of_holding (FollowUp::ItemReward queued via pending_offer_followup).
+        let mut s2 = RunState::new(&data, 78);
+        s2.boss_fight = true;
+        s2.boss_hp = 1000;
+        s2.pending_fine_prints.push((24, None));
+        s2.pending_bonus_items = 1;
+        s2.next_offer_phase(FollowUp::ItemReward);
+        assert!(matches!(s2.phase, Phase::ItemReward { .. }));
+        assert_eq!(s2.pending_fine_prints.len(), 1);
+        s2.choose_item(0);
+        assert!(matches!(s2.phase, Phase::ItemReward { .. }));
+        assert!(s2.pending_fine_prints.is_empty());
+        assert!(s2.fine_prints.contains(&24));
+    }
+
+    #[test]
+    fn midas_bomb_multiplies_already_destroyed_adjacent_symbols() {
+        let data = data();
+        let mut s = RunState::new(&data, 404);
+        let chest = data.symbol_id("treasure_chest").expect("treasure_chest");
+        let key = data.symbol_id("key").expect("key");
+        let bomb = data.symbol_id("midas_bomb").expect("midas_bomb");
+        let dud = data.symbol_id("dud").expect("dud");
+        s.deck.clear();
+        for slot in 0..BOARD_SLOTS {
+            let sym_id = match slot {
+                0 => chest, // row 0, col 0
+                5 => key,   // row 1, col 0
+                6 => bomb,  // row 1, col 1
+                _ => dud,
+            };
+            s.deck.push(Symbol::new(sym_id, data.symbols[sym_id].base_value));
+            s.board.slots[slot] = Some(slot);
+        }
+        // key (slot 5) destroys treasure_chest (slot 0, base 2 + payout 50 = 52) and self (base 1),
+        // then midas_bomb (slot 6) multiplies both already-destroyed neighbors by x7:
+        // (52 + 1) * 7 = 371.
+        assert_eq!(s.resolve_spin_effects(), 371);
+    }
+
+    #[test]
+    fn swapping_device_essence_doubles_newborn_landing_in_swapped_slot() {
+        let data = data();
+        let mut s = RunState::new(&data, 303);
+        s.manual_decisions = true;
+        let monkey = data.symbol_id("monkey").expect("monkey");
+        let banana = data.symbol_id("banana").expect("banana");
+        let dud = data.symbol_id("dud").expect("dud");
+        s.deck.clear();
+        s.deck.push(Symbol::new(monkey, data.symbols[monkey].base_value));
+        s.deck.push(Symbol::new(banana, data.symbols[banana].base_value));
+        for _ in 0..18 {
+            s.deck.push(Symbol::new(dud, 0));
+        }
+        s.board.slots = [None; BOARD_SLOTS];
+        for slot in 0..BOARD_SLOTS {
+            s.board.slots[slot] = Some(slot);
+        }
+        s.board.reels = [
+            vec![Some(0), Some(5), Some(10), Some(15), None],
+            vec![Some(1), Some(6), Some(11), Some(16), None],
+            vec![Some(2), Some(7), Some(12), Some(17), None],
+            vec![Some(3), Some(8), Some(13), Some(18), None],
+            vec![Some(4), Some(9), Some(14), Some(19), None],
+        ];
+        s.board.positions = [
+            vec![0, 1, 2, 3, -1],
+            vec![0, 1, 2, 3, -1],
+            vec![0, 1, 2, 3, -1],
+            vec![0, 1, 2, 3, -1],
+            vec![0, 1, 2, 3, -1],
+        ];
+        s.board.initialized = true;
+        let ess = data.essence_index["swapping_device_essence"];
+        s.essences_held.push(ess);
+        s.manual_swap_essence_slots = Some((1, 19));
+        s.diagnostics_enabled = true;
+        s.rng.begin_spin(1);
+        let _ = s.resolve_spin_effects();
+        let diag = s.last_spin_diagnostics.as_ref().expect("diag");
+        let peel = diag.slots[1]
+            .payments
+            .iter()
+            .find(|p| p.name == "banana_peel")
+            .expect("newborn banana_peel in slot 1");
+        assert_eq!(peel.multiplier, 2.0, "newborn landing in swapped slot 1 must keep 2x");
     }
 }

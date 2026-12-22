@@ -1,7 +1,7 @@
 # Rust 模拟器 (`lbal_core`) 真机对拍阶段性交接文档
 
 > **交接时间**：2026-12-22  
-> **当前状态**：已完成 **PR #1 合并 + Wave-1 ~ Wave-34**，全套单元测试 **375 passed / 0 failed / 1 ignored（0 警告）**；已移除旧版 RL 训练代码（归档于 `archive-rl-v0`）并将仓库聚焦为 `lbal-rust` 模拟器。  
+> **当前状态**：已完成 **PR #1 合并 + Wave-1 ~ Wave-40**，全套单元测试 **383 passed / 0 failed / 1 ignored（0 警告）**；已移除旧版 RL 训练代码（归档于 `archive-rl-v0`）并将仓库聚焦为 `lbal-rust` 模拟器。  
 > **对拍基准**：99 局 Floor 20（含 Boss 战）Real-Godot 94.2% AI 完整轨迹逐回合锁步回放（`D:\ai\xyfdsjb\rust_audit\trajectories_100.jsonl`）。
 
 ---
@@ -41,9 +41,10 @@
 | **Round-28**（Wave-27 后） | `22 / 99`（`22 / 77` 支持集） | `52 / 99` | Spin 1–9, 11–18, 20–21 全清零 | 新生 `void_*` 落位空格计费 + 细则 8 覆盖全部新生诅咒（`6VU4JPNX1P` s24->s26），**0 回归** |
 | **Round-29**（Wave-28 后） | `23 / 99`（`23 / 76` 支持集） | `52 / 99` | Spin 1–9, 11–18, 20–21 全清零 | 新生合槽 `times_coins_given` + `pick_group_rarity` FP23/FP15 + `mine` 刷新 + `tomb` 先掷 6%（`WY7B5WQY96` 转整局一致、`HQRZ4DKPNC` s88->s107），真实分歧降至 `53` 局，0 回归 |
 | **Round-32**（Wave-29~31 后） | `27 / 99`（`27 / 76` 支持集） | **`54 / 99`** | Spin 1–9, 11–18, 20–21 全清零 | `skip_spin` 顺序 + `mine` 即时授镐 + `reroll_essence`/`reroll` 覆写与 `FP 16`/`29`/`35` + `ore`/`big_ore` Pass-1 入队（**`HQRZ4DKPNC`、`QY3TRXT2WC`、`D7TUN3EWHQ`、`U0GFCBN6F2` 转整局一致**），真实分歧降至 `49` 局，0 回归 |
-| **Round-35**（Wave-32~34 后，**当前最新**） | **`30 / 99`**（**`30 / 80` 支持集**） | `53 / 99` | **Spin 1–9, 11–18, 20–21 全清零** | 接入 `rent_item`（4 局，`0ZM4M882NH` 转整局一致）+ `general_zaroff` 早段互毁 + `mine` 新授 `mining_pick` 隔离（`JULNJQ6UG3` 转整局一致）+ `activate_pending_fine_prints` 合并 `HP Sum` 结算（`C1UXZ737EL` 转整局一致），**0 回归** |
+| **Round-35**（Wave-32~34 后） | `30 / 99`（`30 / 80` 支持集） | `53 / 99` | Spin 1–9, 11–18, 20–21 全清零 | 接入 `rent_item`（4 局，`0ZM4M882NH` 转整局一致）+ `general_zaroff` 早段互毁 + `mine` 新授 `mining_pick` 隔离（`JULNJQ6UG3` 转整局一致）+ `activate_pending_fine_prints` 合并 `HP Sum` 结算（`C1UXZ737EL` 转整局一致），**0 回归** |
+| **Round-41**（Wave-35~40 后，**当前最新**） | **`36 / 99`**（**`36 / 99` 全集支持**） | `42 / 99` | **Spin 1–9, 11–18, 20–21 全清零** | 接入全部 `oil_can`/`oil_can_deny`/`swap`（**99/99 全支持**）+ `tax_evasion_essence` 覆盖多负值 + `crow` `-3` 顺序 + `oil_can` 5 充能 + `swapping_device_essence` 新生 `x2` + `midas_bomb` 已毁邻格 `x7` + `bag_of_holding` 细则时机（**`JW0PU4YWJA`、`MJQSMSUYU1`、`ZPTSEEPQPT`、`G7ZV65ADEZ`、`B12RQHRBBL`、`WEZEU6LP93` 转整局一致**），**0 回归** |
 
-> 注：Wave-32 接入 `rent_item`（4 局）后，仅余 `19` 局在旋转中暂停交互 `swap` (11)、`oil_can` (7)、`oil_can_deny` (1) 处中止，全流程可支持集为 **80 局**。
+> 注：Wave-37 已接入旋转中暂停交互 `swap`、`oil_can`、`oil_can_deny`，99 局真实轨迹已 **100% 全流程支持（0 `unsupported_op`）**。
 
 ### 1.2 核心已修复内容摘要（Wave-1 ~ Wave-4 共 38 项）
 详细逐条记录与原版 GDScript 行号依据见 [`AUDIT_FIX_LOG.md`](./AUDIT_FIX_LOG.md)：

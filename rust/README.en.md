@@ -3,9 +3,9 @@
 [Project overview](../README.en.md) | [中文](README.md) | [Fidelity notes](FIDELITY.md) | [Fix log](AUDIT_FIX_LOG.md) | [Handoff](HANDOFF.md)
 
 > [!WARNING]
-> **Status Notice:** This workspace includes community PR #1 plus Waves 1–34 alignment fixes (**`30 / 99` exact full-run matches**, **`30 / 80`** supported, **`53 / 99`** coin matches on the Floor-20 real-Godot benchmark; 375 unit tests passing with 0 warnings).
+> **Status Notice:** This workspace includes community PR #1 plus Waves 1–40 alignment fixes (all **`99 / 99`** runs supported including `oil_can`/`swap`, **`36 / 99` exact full-run matches**, **`42 / 99`** coin matches on the Floor-20 real-Godot benchmark; 383 unit tests passing with 0 warnings).
 >
-> Remaining complex rule chains and mid-spin interactive operations (`oil_can`, `swapping_device`) are still WIP. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
+> Remaining late-game complex rule chains are still WIP. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
 
 | Component | Purpose |
 | --- | --- |
