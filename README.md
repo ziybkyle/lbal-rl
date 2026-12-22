@@ -7,6 +7,9 @@
 >
 > 部分后期复杂规则链仍在对齐完善中，**暂不建议将其视为 100% 等价于原版的真机模拟器**。
 
+> [!IMPORTANT]
+> **维护状态：作者已暂停对齐工作，不再继续推进。** 由于 AI 额度有限，且对齐工作量远超最初预期，作者不会继续修复与原版的差异（目前 `39 / 100` 整局完全一致）。欢迎感兴趣的朋友 Fork 后接手继续；完整的交接文档、修复方法与一键对拍工具见 [rust/HANDOFF.md](rust/HANDOFF.md) 与 [alignment/README.md](alignment/README.md)。
+
 `lbal-rust` 是《幸运房东》（Luck be a Landlord）进阶 20 的 Rust 规则模拟器，专注于高速、可复现的规则核心与真机对拍。
 
 > [!CAUTION]

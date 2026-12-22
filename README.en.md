@@ -7,6 +7,9 @@
 >
 > Remaining late-game complex rule chains are still work in progress. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
 
+> [!IMPORTANT]
+> **Maintenance status: the author has paused alignment work and does not plan to continue.** Due to limited AI quota, and because the effort far exceeded the original estimate, the remaining differences from the original game (currently `39 / 100` exact matches) will not be fixed by the author. Anyone interested is welcome to fork and take over; see the full handoff notes, fix methodology, and one-command lockstep tooling in [rust/HANDOFF.md](rust/HANDOFF.md) and [alignment/README.md](alignment/README.md).
+
 `lbal-rust` is a fast, deterministic Floor-20 simulator for *Luck be a Landlord* written in Rust, focused on engine accuracy and real-game lockstep verification.
 
 > [!CAUTION]
