@@ -3,9 +3,9 @@
 [中文](README.md) · [English](README.en.md) · [Rust Workspace Guide](rust/README.en.md) · [Fidelity Notes](rust/FIDELITY.md)
 
 > [!WARNING]
-> **Status Notice (Alignment Still In Progress):** This repository includes community PR #1 plus Waves 1–31 alignment fixes (**372 passed / 0 failed / 1 ignored, 0 warnings**). On the 99-run Floor-20 real-Godot lockstep benchmark, it currently achieves **`27 / 99` exact full-run matches** (**`27 / 76`** supported) and **`54 / 99` coin matches**.
+> **Status Notice (Alignment Still In Progress):** This repository includes community PR #1 plus Waves 1–34 alignment fixes (**375 passed / 0 failed / 1 ignored, 0 warnings**). On the 99-run Floor-20 real-Godot lockstep benchmark, it currently achieves **`30 / 99` exact full-run matches** (**`30 / 80`** supported, including `rent_item`) and **`53 / 99` coin matches**.
 >
-> Remaining complex rule chains and mid-spin interactive operations (`oil_can`, `swapping_device`, `rent_item`) are still work in progress. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
+> Remaining complex rule chains and mid-spin interactive operations (`oil_can`, `swapping_device`) are still work in progress. **Do not yet treat this simulator as a 100% 1:1 equivalent of the original game.**
 
 `lbal-rust` is a fast, deterministic Floor-20 simulator for *Luck be a Landlord* written in Rust, focused on engine accuracy and real-game lockstep verification.
 
@@ -41,7 +41,7 @@ See [rust/README.en.md](rust/README.en.md) for toolchain notes, CLI options, and
 | `rust/crates/lbal_py` | Python bindings (`lbal_py.Env` / `lbal_py.BatchEnv`) |
 | `rust/crates/lbal_core/examples/lockstep_audit.rs` | Step-by-step JSON-RPC lockstep audit harness |
 | `alignment/` | Real-game alignment fixtures, seeds, and trace schema |
-| `rust/AUDIT_FIX_LOG.md` | Detailed Waves 1–31 fix log with Godot reference lines |
+| `rust/AUDIT_FIX_LOG.md` | Detailed Waves 1–34 fix log with Godot reference lines |
 | `rust/HANDOFF.md` | Benchmark progress history and roadmap |
 
 ## License & Copyright

@@ -392,3 +392,21 @@
   - **新增 4 局整局完全一致**：**`HQRZ4DKPNC`**（原 s107）、**`QY3TRXT2WC`**（原 s101）、**`D7TUN3EWHQ`**（原 s97）、**`U0GFCBN6F2`**（原 s19）！
   - **推进 4 局**：`6VU4JPNX1P` s26->s48（+22）、`BWH46UC410` s27->s40（+13）、`NPWHYGE7UR` s70->s87（+17）、`V43BSWX8HW` s31->s40（+9）。
   - **整局完全一致：`23 -> 27 / 99`**（支持集 **`27 / 76`**，达成 **`> 25`** 目标！），**金币未提前分歧：`52 -> 54 / 99`**，真实分歧 **`53 -> 49` 局**，平均首个分歧回合 **`51.04`**，**0 局丢失整局一致 / 0 局回归**。
+
+---
+
+### Wave-32 ~ Wave-34（Round-33 ~ Round-35，2026-12-22，达成 `30 / 99`）
+- **Wave-32 (`rent_item` 对拍接入，Round-33)**：
+  - `lockstep_audit.rs` 新增 `"rent_item"` 指令（解析 `<icon_NAME>` 调用 `state.use_managed(false, id)`，并在 `state.rent_pending && state.coins >= state.rent_due()` 时调用 `state.spin()` 确认交租）。
+  - 外部 `run_lockstep_diff.py` 取消 `"rent_item"` 的不支持拦截并转发至对拍驱动。
+  - 结果：**`0ZM4M882NH` 直接转为整局一致**，整局完全一致 **`27 -> 28 / 99`**（支持集 **`28 / 80`**，仅余 19 局 `oil_can`/`swap`），**0 回归**。
+- **Wave-33（Round-34：`W33-1` + `W33-2`）**：
+  - **`W33-1` `general_zaroff` 同格互毁提前进 Pass-1 消耗**：`state.rs` 在 `exits[index].is_gone()` 的早段消费者匹配臂补入 `"general_zaroff"`（`("human", "")`, `v0 as i32`，对齐 `Slot Icon.0.gd:5046-5049`）。单测：`state::tests::adjacent_general_zaroffs_mutually_destroy_each_other`。
+  - **`W33-2` `mine` 盘中新授 `mining_pick` 不追溯结算 Pass-1 初始 `ore`**：`state.rs` 在 `resolve_spin_effects` 入口记录 `pre_spin_mining_picks`，并将初始波 `"mining_pick"` 结算限定在 `pre_spin_mining_picks` 份数内（`later_deaths` 仍正常结算新生 `ore`/`big_ore`）。单测：`state::tests::mine_granted_mining_pick_does_not_pay_for_pass1_initial_ore_but_pays_for_newborn_ore`。
+  - 结果：**`JULNJQ6UG3` 直接转为整局一致**，`C1UXZ737EL` 从 s84 推进至 s94（仅差 `fine_prints`），整局完全一致 **`28 -> 29 / 99`**（支持集 **`29 / 80`**），**0 回归**。
+- **Wave-34（Round-35：`W34-1`）**：
+  - **`W34-1` `activate_pending_fine_prints` 合并 `HP Sum` 单次结算**：`Pop-up.0.gd:3298-3366` 一次性将全部 `queued_fine_print` 写入 `fine_print` 并逐条加牌（`4` 加 `dud`、`14` 加 `hex_of_destruction`），次帧由 `HP Sum.0.gd:67` 单次调用 `Landlord.take_damage()`。`state.rs` 抽出 `add_symbols_deferred_credit`，在 `activate_pending_fine_prints` 先合并全部细则、累加 `brown_pepper` 等加币伤害并在循环后单次调用 `credit_outside_spin(total_payout)`，消除重复 `fineprint` 摇点。单测：`state::tests::activating_fp4_and_fp14_with_brown_pepper_batches_single_boss_damage_rng`。
+  - **Round-35 结果**（`D:\ai\xyfdsjb\rust_audit\diff_report_round35.json`）：
+    - 单元测试 **`375 passed; 0 failed; 1 ignored; 0 warnings`**（`lbal_core` 347 + `core` 26 + `rule_observations` 2）。
+    - **`C1UXZ737EL` 直接转为整局一致**！
+    - **整局完全一致：`29 -> 30 / 99`**（支持集 **`30 / 80`**，达成 **`>= 30`** 目标！），**金币未提前分歧：`53 / 99`**，**0 回归**。

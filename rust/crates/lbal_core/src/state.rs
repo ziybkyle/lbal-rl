@@ -3289,25 +3289,28 @@ impl<'a> RunState<'a> {
     /// Fine-print mail follows the completed candidate choices. In particular,
     /// its Dud/Hex is added after the chosen symbol using that spin's stream.
     fn activate_pending_fine_prints(&mut self) {
-        for (number, icon) in std::mem::take(&mut self.pending_fine_prints) {
-                self.fine_prints.push(number);
-                if let Some(icon) = icon { self.fine_print_icons.insert(number, icon); }
-                match number {
-                    1 => self.steal_item_of_rarity("common"),
-                    2 => self.steal_item_of_rarity("uncommon"),
-                    3 => self.steal_item_of_rarity("rare"),
-                    5 => self.steal_symbol_of_rarity("common"),
-                    6 => self.steal_symbol_of_rarity("uncommon"),
-                    7 => self.steal_symbol_of_rarity("rare"),
-                    4 => {
-                        self.add_symbols("dud", 1);
-                    }
-                    14 => {
-                        self.add_symbols("hex_of_destruction", 1);
-                    }
-                    _ => {}
-                }
+        let pending = std::mem::take(&mut self.pending_fine_prints);
+        for &(number, ref icon) in &pending {
+            self.fine_prints.push(number);
+            if let Some(icon) = icon {
+                self.fine_print_icons.insert(number, icon.clone());
+            }
         }
+        let mut total_payout = 0;
+        for (number, _) in pending {
+            match number {
+                1 => self.steal_item_of_rarity("common"),
+                2 => self.steal_item_of_rarity("uncommon"),
+                3 => self.steal_item_of_rarity("rare"),
+                5 => self.steal_symbol_of_rarity("common"),
+                6 => self.steal_symbol_of_rarity("uncommon"),
+                7 => self.steal_symbol_of_rarity("rare"),
+                4 => total_payout += self.add_symbols_deferred_credit("dud", 1),
+                14 => total_payout += self.add_symbols_deferred_credit("hex_of_destruction", 1),
+                _ => {}
+            }
+        }
+        self.credit_outside_spin(total_payout);
     }
 
     /// Read-only manual UI data; does not alter PPO observation layouts or RNG.
@@ -3984,7 +3987,13 @@ impl<'a> RunState<'a> {
         let mut item_gains_sink: Vec<(String, i32)> = Vec::new();
         let mut start_item_counts: HashMap<usize, usize> = HashMap::new();
         for &id in &self.items_held {
-            *start_item_counts.entry(id).or_default() += 1;        }
+            *start_item_counts.entry(id).or_default() += 1;
+        }
+        let mut pre_spin_mining_picks = self
+            .items_held
+            .iter()
+            .filter(|id| self.data.items[**id].name == "mining_pick")
+            .count();
         let capsule_factor = self.capsule_multiplier();
         let looting_essence = self.data.essence_index.get("looting_glove_essence").copied()
             .filter(|id| self.essences_held.contains(id));
@@ -4752,7 +4761,7 @@ impl<'a> RunState<'a> {
                         }
                     }
                     "cat" | "mouse" | "bear" | "miner" | "toddler" | "goldfish"
-                    | "hooligan" | "mrs_fruit" | "monkey" | "dwarf" => {
+                    | "hooligan" | "mrs_fruit" | "monkey" | "dwarf" | "general_zaroff" => {
                         let (tag, target_name) = match name.as_str() {
                             "cat" => ("", "milk"),
                             "mouse" => ("", "cheese"),
@@ -4763,10 +4772,12 @@ impl<'a> RunState<'a> {
                             "hooligan" => ("spiritbox", ""),
                             "mrs_fruit" => ("fruitlikes", ""),
                             "monkey" => ("monkeylikes", ""),
+                            "general_zaroff" => ("human", ""),
                             _ => ("dwarflikes", ""),
                         };
                         let gain = match name.as_str() {
-                            "cat" | "miner" | "toddler" | "goldfish" | "hooligan" => v0 as i32,
+                            "cat" | "miner" | "toddler" | "goldfish" | "hooligan"
+                            | "general_zaroff" => v0 as i32,
                             "mouse" | "bear" => v0 as i32,
                             _ => 0,
                         };
@@ -7160,7 +7171,14 @@ impl<'a> RunState<'a> {
                 }
                 "red_pepper" if any_all_different => v0,
                 "purple_pepper" if any_triple_adjacent => v0,
-                "mining_pick" => v0 * destroyed_minerlikes,
+                "mining_pick" => {
+                    if pre_spin_mining_picks > 0 {
+                        pre_spin_mining_picks -= 1;
+                        v0 * destroyed_minerlikes
+                    } else {
+                        0
+                    }
+                }
                 "lemon" => 0,
                 "chili_powder" => pepper_items,
                 "shattered_mirror" => {
@@ -9626,7 +9644,8 @@ impl<'a> RunState<'a> {
         self.essences_held.push(essence_id);
     }
 
-    fn add_symbols(&mut self, tag: &str, count: i32) {
+    fn add_symbols_deferred_credit(&mut self, tag: &str, count: i32) -> i32 {
+        let mut total_payout = 0;
         if let Some(type_id) = self.data.symbol_id(tag) {
             let value = self.data.symbols[type_id].base_value;
             let count = count.max(0);
@@ -9635,10 +9654,15 @@ impl<'a> RunState<'a> {
                 if self.board.initialized {
                     self.board.add_symbol(self.deck.len() - 1, &mut self.rng.reel());
                 }
-                let payout = self.note_symbol_added_with_batch(type_id, false, i == 0);
-                self.credit_outside_spin(payout);
+                total_payout += self.note_symbol_added_with_batch(type_id, false, i == 0);
             }
         }
+        total_payout
+    }
+
+    fn add_symbols(&mut self, tag: &str, count: i32) {
+        let payout = self.add_symbols_deferred_credit(tag, count);
+        self.credit_outside_spin(payout);
     }
 
     pub fn find_removable_symbol_by_name(&self, name: &str) -> Option<usize> {
@@ -15205,5 +15229,113 @@ mod tests {
             s.has_group(s.deck[idx].type_id as usize, "gem")
         });
         assert!(has_gem, "expected ore's gem to be placed on board before golem's ores");
+    }
+
+    #[test]
+    fn adjacent_general_zaroffs_mutually_destroy_each_other() {
+        let data = data();
+        let zaroff = data.symbol_id("general_zaroff").expect("general_zaroff");
+        let dud = data.symbol_id("dud").expect("dud");
+        let mut s = RunState::new(&data, 3);
+        s.deck.clear();
+        s.deck.push(Symbol::new(zaroff, data.symbols[zaroff].base_value));
+        s.deck.push(Symbol::new(zaroff, data.symbols[zaroff].base_value));
+        s.board.slots = [None; BOARD_SLOTS];
+        s.board.slots[0] = Some(0);
+        s.board.slots[1] = Some(1);
+        for slot in 2..BOARD_SLOTS {
+            s.deck.push(Symbol::new(dud, 0));
+            s.board.slots[slot] = Some(s.deck.len() - 1);
+        }
+        s.rng.begin_spin(1);
+        let inc = s.resolve_spin_effects();
+        // Both zaroffs (base 1 + eat payout 25 = 26 each -> 52 total) are destroyed.
+        assert_eq!(inc, (data.symbols[zaroff].base_value + 25) * 2);
+        let zaroffs_left = s
+            .deck
+            .iter()
+            .filter(|sym| data.symbols[sym.type_id as usize].name == "general_zaroff")
+            .count();
+        assert_eq!(zaroffs_left, 0);
+    }
+
+    #[test]
+    fn mine_granted_mining_pick_does_not_pay_for_pass1_initial_ore_but_pays_for_newborn_ore() {
+        let data = data();
+        let mine = data.symbol_id("mine").expect("mine");
+        let miner = data.symbol_id("miner").expect("miner");
+        let ore = data.symbol_id("ore").expect("ore");
+        let dud = data.symbol_id("dud").expect("dud");
+        let mut s = RunState::new(&data, 9);
+        s.deck.clear();
+        // Slot 0: mine ready to break (times_coins_given=3), Slot 1: initial ore, Slot 6: miner (adjacent to both).
+        let mut m = Symbol::new(mine, data.symbols[mine].base_value);
+        m.times_coins_given = 3;
+        s.deck.push(m);
+        s.deck.push(Symbol::new(ore, data.symbols[ore].base_value));
+        s.deck.push(Symbol::new(miner, data.symbols[miner].base_value));
+        s.board.slots = [None; BOARD_SLOTS];
+        s.board.slots[0] = Some(0);
+        s.board.slots[1] = Some(1);
+        s.board.slots[6] = Some(2);
+        for slot in 0..BOARD_SLOTS {
+            if s.board.slots[slot].is_none() {
+                s.deck.push(Symbol::new(dud, 0));
+                s.board.slots[slot] = Some(s.deck.len() - 1);
+            }
+        }
+        s.diagnostics_enabled = true;
+        s.rng.begin_spin(1);
+        let _ = s.resolve_spin_effects();
+        assert!(s.has_item("mining_pick"));
+        let mp_gain: i32 = s
+            .last_item_gains
+            .iter()
+            .filter(|(name, _)| name == "mining_pick")
+            .map(|(_, g)| *g)
+            .sum();
+        assert_eq!(mp_gain, 0, "new mining_pick must not retroactively pay for Pass-1 initial ore");
+    }
+
+    #[test]
+    fn activating_fp4_and_fp14_with_brown_pepper_batches_single_boss_damage_rng() {
+        let data = data();
+        let bp = data.item_index["brown_pepper"];
+        let dud = data.symbol_id("dud").expect("dud");
+        let hex = data.symbol_id("hex_of_destruction").expect("hex_of_destruction");
+
+        let mut state_batched = RunState::new(&data, 123);
+        state_batched.boss_fight = true;
+        state_batched.boss_hp = 1500;
+        state_batched.items_held.push(bp);
+        let init_coins = state_batched.coins;
+        let init_duds = state_batched.deck.iter().filter(|s| s.type_id as usize == dud).count();
+        let init_hexes = state_batched.deck.iter().filter(|s| s.type_id as usize == hex).count();
+        state_batched.pending_fine_prints.push((4, None));
+        state_batched.pending_fine_prints.push((14, None));
+        state_batched.activate_pending_fine_prints();
+
+        assert_eq!(state_batched.boss_hp, 1498);
+        assert_eq!(state_batched.coins, init_coins + 2);
+        assert_eq!(
+            state_batched.deck.iter().filter(|s| s.type_id as usize == dud).count(),
+            init_duds + 1
+        );
+        assert_eq!(
+            state_batched.deck.iter().filter(|s| s.type_id as usize == hex).count(),
+            init_hexes + 1
+        );
+
+        let mut state_single = RunState::new(&data, 123);
+        state_single.boss_fight = true;
+        state_single.boss_hp = 1500;
+        state_single.items_held.push(bp);
+        state_single.apply_boss_damage(2);
+
+        assert_eq!(
+            state_batched.rng.fineprint().randf(),
+            state_single.rng.fineprint().randf(),
+            "activating FP 4 and FP 14 together must consume a single boss take_damage RNG burst"
+        );
     }
 }

@@ -245,6 +245,25 @@ fn main() {
                         }
                     }
                 }
+                "rent_item" => {
+                    let reply = cmd["reply"].as_str().ok_or("missing reply")?;
+                    let name = reply
+                        .trim()
+                        .strip_prefix("<icon_")
+                        .and_then(|s| s.strip_suffix('>'))
+                        .unwrap_or(reply.trim());
+                    let id = data
+                        .item_index
+                        .get(name)
+                        .copied()
+                        .ok_or_else(|| format!("unknown rent item: {name}"))?;
+                    if !state.use_managed(false, id) {
+                        return Err(format!("cannot use rent item: {name}"));
+                    }
+                    if state.rent_pending && state.coins >= state.rent_due() {
+                        state.spin();
+                    }
+                }
                 "state" => {}
                 other => return Err(format!("unknown cmd: {other}")),
             }

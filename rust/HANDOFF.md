@@ -1,7 +1,7 @@
 # Rust 模拟器 (`lbal_core`) 真机对拍阶段性交接文档
 
 > **交接时间**：2026-12-22  
-> **当前状态**：已完成 **PR #1 合并 + Wave-1 ~ Wave-31**，全套单元测试 **372 passed / 0 failed / 1 ignored（0 警告）**；`HEAD = ddea69b`（仅推送过 4 份 README 警示，`.rs` 源码改动全部保留在本地工作区，未 `git push`）。  
+> **当前状态**：已完成 **PR #1 合并 + Wave-1 ~ Wave-34**，全套单元测试 **375 passed / 0 failed / 1 ignored（0 警告）**；已移除旧版 RL 训练代码（归档于 `archive-rl-v0`）并将仓库聚焦为 `lbal-rust` 模拟器。  
 > **对拍基准**：99 局 Floor 20（含 Boss 战）Real-Godot 94.2% AI 完整轨迹逐回合锁步回放（`D:\ai\xyfdsjb\rust_audit\trajectories_100.jsonl`）。
 
 ---
@@ -40,9 +40,10 @@
 | **Round-27**（Wave-26 后） | `22 / 99`（`22 / 77` 支持集） | `51 / 99` | Spin 1–9, 11–18, 20–21 全清零 | 细则 16 / `tax_evasion` 提前至普通道具加值前判定（`6UF5KR0X5M` 转整局一致），真实分歧降至 `55` 局，0 回归 |
 | **Round-28**（Wave-27 后） | `22 / 99`（`22 / 77` 支持集） | `52 / 99` | Spin 1–9, 11–18, 20–21 全清零 | 新生 `void_*` 落位空格计费 + 细则 8 覆盖全部新生诅咒（`6VU4JPNX1P` s24->s26），**0 回归** |
 | **Round-29**（Wave-28 后） | `23 / 99`（`23 / 76` 支持集） | `52 / 99` | Spin 1–9, 11–18, 20–21 全清零 | 新生合槽 `times_coins_given` + `pick_group_rarity` FP23/FP15 + `mine` 刷新 + `tomb` 先掷 6%（`WY7B5WQY96` 转整局一致、`HQRZ4DKPNC` s88->s107），真实分歧降至 `53` 局，0 回归 |
-| **Round-32**（Wave-29~31 后，**当前最新**） | **`27 / 99`**（**`27 / 76` 支持集**） | **`54 / 99`** | **Spin 1–9, 11–18, 20–21 全清零** | `skip_spin` 顺序 + `mine` 即时授镐 + `reroll_essence`/`reroll` 覆写与 `FP 16`/`29`/`35` + `ore`/`big_ore` Pass-1 入队（**`HQRZ4DKPNC`、`QY3TRXT2WC`、`D7TUN3EWHQ`、`U0GFCBN6F2` 转整局一致**），真实分歧降至 **`49` 局**，**0 回归** |
+| **Round-32**（Wave-29~31 后） | `27 / 99`（`27 / 76` 支持集） | **`54 / 99`** | Spin 1–9, 11–18, 20–21 全清零 | `skip_spin` 顺序 + `mine` 即时授镐 + `reroll_essence`/`reroll` 覆写与 `FP 16`/`29`/`35` + `ore`/`big_ore` Pass-1 入队（**`HQRZ4DKPNC`、`QY3TRXT2WC`、`D7TUN3EWHQ`、`U0GFCBN6F2` 转整局一致**），真实分歧降至 `49` 局，0 回归 |
+| **Round-35**（Wave-32~34 后，**当前最新**） | **`30 / 99`**（**`30 / 80` 支持集**） | `53 / 99` | **Spin 1–9, 11–18, 20–21 全清零** | 接入 `rent_item`（4 局，`0ZM4M882NH` 转整局一致）+ `general_zaroff` 早段互毁 + `mine` 新授 `mining_pick` 隔离（`JULNJQ6UG3` 转整局一致）+ `activate_pending_fine_prints` 合并 `HP Sum` 结算（`C1UXZ737EL` 转整局一致），**0 回归** |
 
-> 注：`Round-21` 中 `22` 局在遇到 `swap` (10)、`oil_can` (7)、`rent_item` (4)、`oil_can_deny` (1) 等暂未接入对拍桩的交互操作时提前中止，剩余 **77 局**为全流程可支持轨迹。
+> 注：Wave-32 接入 `rent_item`（4 局）后，仅余 `19` 局在旋转中暂停交互 `swap` (11)、`oil_can` (7)、`oil_can_deny` (1) 处中止，全流程可支持集为 **80 局**。
 
 ### 1.2 核心已修复内容摘要（Wave-1 ~ Wave-4 共 38 项）
 详细逐条记录与原版 GDScript 行号依据见 [`AUDIT_FIX_LOG.md`](./AUDIT_FIX_LOG.md)：
@@ -87,7 +88,7 @@
 ## 3. 一键验证与复现命令（Windows PowerShell 5.1）
 
 ```powershell
-# 1. 运行全套 Rust 单元测试（当前 372 passed, 0 failed, 1 ignored, 0 warnings）
+# 1. 运行全套 Rust 单元测试（当前 375 passed, 0 failed, 1 ignored, 0 warnings）
 $env:LBAL_DATA_DIR='D:\ai\xyfd\xyfdTUI\godot_kernel\game\JSON'
 Set-Location D:\ai\xyfd\xyfdTUI\godot_kernel\rust
 cargo test --release --workspace --locked
@@ -96,7 +97,7 @@ cargo test --release --workspace --locked
 cargo build --release --example lockstep_audit --locked
 
 # 3. 运行 99 局全量逐回合对拍
-python D:\ai\xyfdsjb\rust_audit\run_lockstep_diff.py --out D:\ai\xyfdsjb\rust_audit\diff_report_round32.json
+python D:\ai\xyfdsjb\rust_audit\run_lockstep_diff.py --out D:\ai\xyfdsjb\rust_audit\diff_report_round35.json
 ```
 
 ### 环境变量说明
